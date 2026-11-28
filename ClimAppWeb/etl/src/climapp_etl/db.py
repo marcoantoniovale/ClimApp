@@ -67,6 +67,11 @@ def track_run(conn: psycopg.Connection, conector: str):
         )
 
 
+def last_attempt(conn: psycopg.Connection, conector: str):
+    """Inicio de la última corrida del conector, con cualquier resultado, o None."""
+    return conn.execute("select max(started_at) from ingestion_runs where conector = %s", (conector,)).fetchone()[0]
+
+
 def last_success(conn: psycopg.Connection, conector: str):
     """Inicio de la última corrida exitosa (ok o parcial) del conector, o None."""
     row = conn.execute(
