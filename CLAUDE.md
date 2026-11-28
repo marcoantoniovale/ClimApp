@@ -431,6 +431,12 @@ Costo objetivo MVP: ~1,5–10 USD/mes.
 - Consumo estimado de Upstash: escrituras ~2,2 GB → ~0,1 GB al mes; lecturas por página sin caché 2 → 0 comandos (solo las globales, compartidas en todo el sitio). Costo: una página sin caché tarda ~0,3–0,8 s en vez de ~0,1 s (las páginas y la API sirven la versión en caché mientras se regenera).
 - Probado con `next start` y un Upstash simulado: Upstash solo recibe las claves globales y `respaldo`; comuna, localidad, puerto y API en 200. Pruebas: ETL 114, web 41.
 
+### 2026-11-28 — rama `ccr-4fc20060-hdky4r` (errores de ingesta: SINCA)
+- Reclamo del usuario: muchos errores de ingesta. Revisadas 1.400 corridas (6-oct a 28-nov) y 22 registros: **ninguna corrida exitosa desde el 2026-10-15 14:59 UTC** (~1.150 en rojo), siempre por el **SINCA**: `sinca_obs` ("SINCA no respondió") desde el 15-oct y `sinca_catalogo` (`HTTP 403 Forbidden` en `listadomapa2k19`) desde el ~18-oct. El catálogo es semanal, pero al no terminar bien se reintentaba cada hora. El resto de la ingesta funcionaba. Se pierden las 74 estaciones SINCA del algoritmo (127 estaciones en `residuos`, antes ~210; sobre todo Santiago y la red CQP de Quintero/Puchuncaví/Concón).
+- Otras causas, aisladas: Upstash sin cuota (28–29 oct, ~20 corridas), Open-Meteo 503 (1), DMC sin respuesta (1); sin corridas del 2 al 6 de noviembre (causa no confirmada). Sin errores 429 de Open-Meteo.
+- [jobs.py](ClimAppWeb/etl/src/climapp_etl/jobs.py): `NO_FATALES` (`sinca_catalogo`, `sinca_obs`): su falla queda como advertencia (`::warning` en el resumen de la corrida de GitHub y error en `ingestion_runs`) y no deja la corrida en rojo; las demás fallas sí. `REINTENTO_TRAS_FALLA`: tras una falla, `sinca_catalogo` espera 24 h (`espera_tras_falla`, `db.last_attempt`). Simulado sin base: 403 del SINCA → corrida OK; falla de `dmc_obs` → corrida en rojo. Pruebas ETL 117.
+- No se probó leer el SINCA con otro User-Agent: sería esquivar un bloqueo del sitio (el sistema de permisos lo impidió).
+
 ---
 
 ## 8. Pendientes
@@ -463,7 +469,9 @@ Propuestas en [docs/fase1-mapeo-requisitos.md §6](docs/fase1-mapeo-requisitos.m
 - [ ] Recalibrar el algoritmo ClimApp con 2–3 semanas de datos; pasar a `forecast_archive` (pronósticos reales) y considerar altura estación–comuna.
 - [x] Algoritmo ClimApp v2 (2026-10-01): altura, varias estaciones por cuadrante, τ automático, control de calidad, validación diaria.
 - [ ] Algoritmo ClimApp (recalibrado el 2026-10-26, §11): revisar en ~1 mes la validación diaria (`select fecha, metricas from algoritmo_validacion order by fecha desc`) y recalibrar con 2–3 semanas (el sesgo inicial es dentro de muestra); probar el sesgo con `forecast_archive` a 24–72 h.
-- [ ] Verificar que SINCA responde desde GitHub Actions (job `sinca_obs` en `ingestion_runs`).
+- [ ] **SINCA bloqueado desde GitHub Actions** (403 desde el ~2026-10-18; ver bitácora 2026-11-28): pedir acceso al MMA/SINCA (servicio público no comercial, con atribución) o leerlo desde otro lugar (Supabase `pg_net` o un equipo en Chile, como lo pendiente de la Armada). Mientras tanto la ingesta lo trata como fuente complementaria.
+- [ ] Revisar por qué el respaldo en GitHub subía ~770 archivos hasta el 2026-11-24 y ~339 el 2026-11-28 (¿efecto del PR #58?).
+- [ ] Revisar por qué no hubo corridas de ingesta del 2026-11-02 16:59 al 2026-11-06 08:36 UTC.
 - [ ] **INIA** (evaluada 2026-10-06, ver bitácora): servidores caídos ese día; aportaría estaciones a 119 comunas sin estación propia. Siguiente paso: **solicitud formal a INIA** (acceso a datos/API para un servicio público no comercial, con atribución) y volver a revisar el portal cuando esté en línea.
 - [x] SINCA: catálogo renovado cada semana por el job `sinca_catalogo` (2026-10-03).
 - [x] Migraciones 0015 y 0016 aplicadas (2026-10-06): mediciones cada 15 min disparadas desde Supabase; UKMO y JMA en la mediana de lluvia.

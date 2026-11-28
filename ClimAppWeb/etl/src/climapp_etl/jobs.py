@@ -15,7 +15,7 @@ from psycopg.types.json import Jsonb
 
 from . import (armada, avisos, correccion, dmc_obs, dmc_pasos, geo, localidades, metno, open_meteo, redis, sinca,
                snapshot, web)
-from .db import last_success, track_run
+from .db import last_attempt, last_success, track_run
 
 log = logging.getLogger("climapp_etl")
 
@@ -53,6 +53,12 @@ ARCHIVE_EVERY = timedelta(hours=24)
 MAINTENANCE_EVERY = timedelta(hours=1)   # limpieza cada hora: cada historial se borra apenas cumple su plazo
 SINCA_CATALOGO_EVERY = timedelta(days=7)
 MARGIN = timedelta(minutes=30)
+# Fuentes complementarias: si fallan, la corrida sigue en verde (queda la advertencia en el registro de
+# GitHub y el error en ingestion_runs). El SINCA responde 403 a GitHub Actions desde el 2026-10-18 y eso
+# dejaba en rojo todas las corridas, tapando las fallas reales.
+NO_FATALES = {"sinca_catalogo", "sinca_obs"}
+# Tras una falla, los jobs periódicos esperan esto antes de reintentar (antes reintentaban cada hora).
+REINTENTO_TRAS_FALLA = {"sinca_catalogo": timedelta(hours=24)}
 
 # Retención (docs/localidades-propuesta.md §5; aprobada por el usuario el 2026-10-03). Se revisa según
 # la capacidad disponible: el job `mantencion` informa el tamaño de cada tabla en ingestion_runs.
@@ -1060,6 +1066,14 @@ def maintenance(conn: psycopg.Connection) -> None:
         log.info("mantención: borradas %s; base %s; MB por tabla %s", counts, size, tablas)
 
 
+def espera_tras_falla(name: str, ultimo_exito, ultimo_intento, now: datetime) -> bool:
+    """¿Saltar el job porque su último intento falló hace menos de REINTENTO_TRAS_FALLA?"""
+    espera = REINTENTO_TRAS_FALLA.get(name)
+    if not espera or ultimo_intento is None or (ultimo_exito and ultimo_exito >= ultimo_intento):
+        return False
+    return now - ultimo_intento < espera - MARGIN
+
+
 def auto(conn: psycopg.Connection, with_observations: bool = True) -> None:
     """Lo que corresponda según la última corrida exitosa: observaciones siempre,
     pronóstico por modelo al publicarse una corrida nueva, archivo cada 24 h, avisos cada hora,
@@ -1069,6 +1083,7 @@ def auto(conn: psycopg.Connection, with_observations: bool = True) -> None:
     (GitHub Actions/Azure, AWS); ahí las observaciones se recolectan desde un equipo en Chile."""
     now = datetime.now(timezone.utc)
     failures = []
+    advertencias = []
     publicado = False
     jobs = [("open_meteo", forecast, "por_corrida"),
             ("open_meteo_archivo", archive, ARCHIVE_EVERY),
@@ -1105,19 +1120,29 @@ def auto(conn: psycopg.Connection, with_observations: bool = True) -> None:
         elif every and last and now - last < every - MARGIN:
             log.info("%s: no corresponde (última %s)", name, last.isoformat(timespec="minutes"))
             continue
+        if espera_tras_falla(name, last, last_attempt(conn, name) if name in REINTENTO_TRAS_FALLA else None, now):
+            log.info("%s: falló hace poco, se reintenta cada %d h", name, REINTENTO_TRAS_FALLA[name] // timedelta(hours=1))
+            continue
         try:
             job(conn)
             if name in PUBLICA_EN_WEB:
                 publicado = True
         except Exception as exc:  # un conector caído no detiene a los demás
-            log.exception("%s falló", name)
-            failures.append(f"{name}: {exc}")
+            if name in NO_FATALES:
+                texto = str(exc).splitlines()[0][:200]
+                log.warning("%s falló (fuente complementaria, la ingesta sigue): %s", name, texto)
+                advertencias.append(f"{name}: {texto}")
+            else:
+                log.exception("%s falló", name)
+                failures.append(f"{name}: {exc}")
     if publicado and os.environ.get("CLIMAPP_RESPALDO_DIR"):  # la web lee el respaldo: renovar tras subirlo
         log.info("web: se renueva después de subir el respaldo (respaldo_publicado)")
     elif publicado:  # la web renueva sus páginas al instante (ver web.py)
         log.info("web: renovación %s", "ok" if web.revalidar() else "no disponible")
     log.info("Upstash: %s comandos, %.2f MB enviados%s", redis.USO["comandos"], redis.USO["bytes"] / 1e6,
              " · SIN CUOTA: la web lee el respaldo de GitHub" if redis.sin_cuota() else "")
+    if advertencias and os.environ.get("GITHUB_ACTIONS"):  # aviso amarillo en el resumen de la corrida
+        print(f"::warning title=Fuentes complementarias con error::{' | '.join(advertencias)}", flush=True)
     if failures:
         raise RuntimeError("; ".join(failures))
 
