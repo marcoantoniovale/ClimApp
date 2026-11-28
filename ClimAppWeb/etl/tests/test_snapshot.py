@@ -239,11 +239,37 @@ def test_neblina_por_humedad_y_no_por_codigo_del_modelo():
     assert all(x["estado_cielo"] == 63 for x in lluvia.values())    # con lluvia manda la lluvia
 
 
+def _dia(codigos, nubes=None, mm=None):
+    """Horas de un día de Chile (00:00 → 23:00) para cielo_del_dia."""
+    t0 = datetime(2026, 11, 20, 3, tzinfo=timezone.utc)   # 00:00 de Chile (UTC−3)
+    return [(t0 + timedelta(hours=i), {"estado_cielo": c, "nubosidad": (nubes[i] if nubes else None),
+                                        "precipitacion": (mm[i] if mm else 0.0)}) for i, c in enumerate(codigos)]
+
+
 def test_cielo_del_dia_y_neblina():
-    assert snapshot.cielo_del_dia([45, 45, 3, 3, 2] + [1] * 19) == 3          # 2 h de neblina: manda el resto
-    assert snapshot.cielo_del_dia([45] * 8 + [3] * 16) == 45                 # neblina buena parte del día
-    assert snapshot.cielo_del_dia([45] * 10 + [61] * 3 + [3] * 11) == 61     # la lluvia manda sobre la neblina
+    assert snapshot.cielo_del_dia(_dia([45, 45, 3, 3, 2] + [1] * 19)) == 1      # 2 h de neblina: manda el resto
+    assert snapshot.cielo_del_dia(_dia([45] * 8 + [3] * 16)) == 45              # neblina buena parte del día
+    assert snapshot.cielo_del_dia(_dia([45] * 10 + [61] * 3 + [3] * 11), 1.0) == 80   # la lluvia manda sobre la neblina
     assert snapshot.cielo_del_dia([]) is None
+
+
+def test_cielo_del_dia_no_es_el_peor_momento():
+    # una hora de llovizna de madrugada en un día de sol: chubascos débiles, no "Lluvia"
+    assert snapshot.cielo_del_dia(_dia([51] + [0] * 23), 0.3) == 80
+    # día lluvioso: ≥ 6 h o ≥ 5 mm → lluvia, con la intensidad del total
+    assert snapshot.cielo_del_dia(_dia([61] * 8 + [3] * 16), 3.0) == 63
+    assert snapshot.cielo_del_dia(_dia([63] * 3 + [3] * 21), 12.0) == 65
+    assert snapshot.cielo_del_dia(_dia([61] * 2 + [3] * 22), 1.2) == 80
+    # solo llovizna → llovizna
+    assert snapshot.cielo_del_dia(_dia([53] * 7 + [3] * 17), 1.0) == 51
+    # día seco: nubosidad media de las horas de luz (la madrugada nublada no cuenta)
+    nubes = [100] * 8 + [10] * 12 + [100] * 4
+    assert snapshot.cielo_del_dia(_dia([3] * 8 + [0] * 12 + [3] * 4, nubes)) == 0
+    assert snapshot.cielo_del_dia(_dia([2] * 24, [50] * 24)) == 2
+    assert snapshot.cielo_del_dia(_dia([1] * 24, [25] * 24)) == 1
+    # tormenta y nieve mandan
+    assert snapshot.cielo_del_dia(_dia([95] + [61] * 10 + [3] * 13), 8.0) == 95
+    assert snapshot.cielo_del_dia(_dia([73] * 3 + [3] * 21)) == 73
 
 
 def test_probabilidad_calibrada():

@@ -44,6 +44,7 @@ MARINE_EVERY = timedelta(hours=6)    # el modelo de oleaje se renueva cada 6–1
 MODELOS_PUERTO = ("icon", "ecmwf")
 PASOS_DMC_EVERY = timedelta(hours=3)   # la DMC emite ~2 veces al día
 CORRECTION_EVERY = timedelta(hours=3)
+VALIDACION_DIAS = 7       # días completos que mide la validación diaria
 VALIDATION_EVERY = timedelta(hours=20)  # validación del algoritmo ClimApp (una vez al día)
 RESIDUOS_HORAS = 48                    # horas hacia atrás que revisa el registro de errores
 DMC_MAX_AGE = timedelta(hours=3)       # lecturas más antiguas del mapa DMC no se guardan
@@ -995,7 +996,8 @@ def corrections(conn: psycopg.Connection) -> None:
         residuos: dict[str, list[tuple[datetime, float]]] = defaultdict(list)
         for sid, t, r in conn.execute("""
                 select station_id, hora, icon - medido from station_residuals
-                where qc = 'ok' and hora > now() - make_interval(days => %s)""", (correccion.VENTANA_DIAS,)):
+                where qc = 'ok' and hora > now() - make_interval(days => %s)""",
+                (correccion.VENTANA_DIAS + VALIDACION_DIAS,)):   # + los días validados: cada uno aprende de los 30 previos
             residuos[sid].append((t, r))
         filas = []
         for sid, serie in residuos.items():
@@ -1013,7 +1015,7 @@ def corrections(conn: psycopg.Connection) -> None:
         if ultima is None or now - ultima >= VALIDATION_EVERY - MARGIN:
             metricas = _validar(conn, residuos, now)
             conn.execute("insert into algoritmo_validacion (metricas) values (%s)", (Jsonb(metricas),))
-            resumen = (f"validación ({metricas['horas']} h): ICON {metricas['icon']} °C; sin estación "
+            resumen = (f"validación fuera de muestra ({metricas['horas']} h): ICON {metricas['icon']} °C; sin estación "
                        f"{metricas['sin_estacion']}; con estación {metricas['con_estacion']}; τ {metricas['tau_h']} h")
             run.detalle.append(resumen)
             log.info("corrección: %s", resumen)
@@ -1021,15 +1023,18 @@ def corrections(conn: psycopg.Connection) -> None:
 
 
 def _validar(conn: psycopg.Connection, residuos: dict[str, list[tuple[datetime, float]]], now: datetime) -> dict:
-    """Validación de los últimos 7 días y ajuste de τ con la persistencia de la anomalía."""
+    """Validación fuera de muestra de los últimos VALIDACION_DIAS días completos (cada día con el sesgo
+    aprendido hasta el día anterior, como en producción) y ajuste de τ con la persistencia de la anomalía.
+    Hasta el 2026-11-28 se medía con el sesgo aprendido con esos mismos días (dentro de muestra, optimista)."""
     estaciones = _estaciones_con_sesgo(conn)
-    desde = now - timedelta(days=7)
-    recientes = {sid: {t: r for t, r in serie if t >= desde} for sid, serie in residuos.items()}
+    hoy = now.astimezone(correccion.CHILE).replace(hour=0, minute=0, second=0, microsecond=0)
+    desde = hoy - timedelta(days=VALIDACION_DIAS)
+    recientes = {sid: {t: r for t, r in serie if desde <= t < hoy} for sid, serie in residuos.items()}
     por_id = {e["id"]: e for e in estaciones}
     anomalias = {sid: {t: por_id[sid]["sesgos"].get(correccion.franja(t), 0.0) - r for t, r in serie.items()}
                  for sid, serie in recientes.items() if sid in por_id}
     tau, factores = correccion.ajustar_tau(anomalias)
-    metricas = correccion.validar(estaciones, recientes, tau)
+    metricas = correccion.validar_fuera_de_muestra(estaciones, residuos, desde, hoy, tau)
     metricas["persistencia"] = {str(k): round(v, 3) for k, v in factores.items()}
     metricas["estaciones"] = len(estaciones)
     return metricas

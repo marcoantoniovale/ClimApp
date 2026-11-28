@@ -144,3 +144,20 @@ def test_aplicar_corrige_toda_la_mezcla():
     rows = [("icon", t, {"temperatura": 20.0}), ("ecmwf", t, {"temperatura": 18.0})]
     out = c.aplicar(rows, {"franjas": {15: 1.0}, "estaciones": []})
     assert [r[2]["temperatura"] for r in out] == [19.0, 17.0]   # el promedio baja 1 °C
+
+
+def test_validacion_fuera_de_muestra_no_ve_el_dia_evaluado():
+    # Estación con ICON 2 °C sobre lo medido hasta el día 10 y 0 °C desde el 11: dentro de muestra el sesgo
+    # del período parece pequeño; fuera de muestra, el día 11 se corrige con el sesgo de antes (2 °C) y falla.
+    inicio = datetime(2026, 11, 1, 3, tzinfo=timezone.utc)   # 00:00 de Chile (UTC−3)
+    serie = [(inicio + timedelta(hours=h), 2.0 if h < 10 * 24 else 0.0) for h in range(11 * 24)]
+    estaciones = [{"id": "a", "nombre": "a", "lat": -33.0, "lon": -71.6, "costera": False, "altura": None}]
+    dia11 = inicio + timedelta(days=10)
+    r = c.validar_fuera_de_muestra(estaciones, {"a": serie}, dia11, dia11 + timedelta(days=1), tau=4)
+    assert r["muestra"] == "fuera" and r["horas"] == 24
+    assert r["icon"] == pytest.approx(0.0)
+    assert r["con_estacion"]["sesgo"] > 1.5          # usó el sesgo de los días anteriores (~2 °C)
+    # El día 8, con 7 días previos iguales, el sesgo aprendido corrige bien.
+    dia8 = inicio + timedelta(days=7)
+    r8 = c.validar_fuera_de_muestra(estaciones, {"a": serie}, dia8, dia8 + timedelta(days=1), tau=4)
+    assert r8["icon"] == pytest.approx(2.0) and r8["con_estacion"]["sesgo"] < 0.4

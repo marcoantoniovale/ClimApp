@@ -198,17 +198,52 @@ def proxima_lluvia(rows, hours: dict[datetime, dict], desde: datetime) -> dict |
 
 
 NEBLINA_HORAS_DIA = 8    # horas de neblina para que el resumen del día diga "Neblina"
+LLUVIA_DIA_HORAS = 6     # con menos horas de lluvia y poca lluvia, el día es de chubascos ("lluvia a ratos")
+LLUVIA_DIA_MM = 5.0
+HORAS_DE_LUZ = range(8, 20)   # el cielo de un día seco: nubosidad media de 8:00 a 19:59 (hora de Chile)
+_NIEVE = {71, 73, 75, 77, 85, 86}
+_TORMENTA = {95, 96, 99}
 
 
-def cielo_del_dia(codes: list[int]) -> int | None:
-    """Cielo del resumen diario: el más severo, salvo la neblina, que solo manda si dura NEBLINA_HORAS_DIA
-    (una hora de neblina de madrugada no convierte el día en "Neblina")."""
+def _intensidad_dia(mm: float) -> int:
+    return 0 if mm < 2 else 1 if mm < 10 else 2
+
+
+def cielo_del_dia(horas: list[tuple[datetime, dict]], lluvia_mm: float | None = None) -> int | None:
+    """Ícono y texto del resumen diario, a partir de las horas de consenso (cielo_por_hora) del día.
+    Antes era el código más severo del día: una hora de llovizna de madrugada volvía "lluvia" a un día de sol.
+    - Tormenta o nieve, si aparecen.
+    - Lluvia (llovizna, lluvia o chubascos en alguna hora): "lluvia" si llueve ≥ LLUVIA_DIA_HORAS horas o
+      ≥ LLUVIA_DIA_MM mm; si no, "chubascos" (lluvia a ratos). Intensidad por el total del día (lluvia_mm,
+      mediana de los totales de cada modelo): < 2 mm débil, < 10 mm moderada, ≥ 10 mm fuerte. Solo llovizna:
+      llovizna (con pocas horas, también chubascos: es lluvia a ratos).
+    - Día seco: neblina si dura NEBLINA_HORAS_DIA horas; si no, la nubosidad media de las horas de luz."""
+    codes = [h["estado_cielo"] for _, h in horas if h["estado_cielo"] is not None]
     if not codes:
         return None
-    resto = [c for c in codes if c not in (45, 48)]
-    if not resto or (sum(c in (45, 48) for c in codes) >= NEBLINA_HORAS_DIA and max(resto) < 51):
+    if tormentas := [c for c in codes if c in _TORMENTA]:
+        return max(tormentas)
+    if nieves := [c for c in codes if c in _NIEVE]:
+        return max(nieves)
+    lluvias = [c for c in codes if c in _LLUVIA_MODELO]
+    if lluvias:
+        total = lluvia_mm if lluvia_mm is not None else sum(h["precipitacion"] or 0 for _, h in horas)
+        i = _intensidad_dia(total)
+        if len(lluvias) < LLUVIA_DIA_HORAS and total < LLUVIA_DIA_MM:
+            return (80, 81, 82)[i]
+        helada = any(c in _HELADA for c in lluvias)
+        if all(51 <= c <= 57 for c in lluvias):
+            return (57 if i else 56) if helada else (51, 53, 55)[i]
+        return (66, 67, 67)[i] if helada else (61, 63, 65)[i]
+    if sum(c in (45, 48) for c in codes) >= NEBLINA_HORAS_DIA:
         return 45
-    return max(resto)
+    luz = [h for t, h in horas if t.astimezone(CHILE).hour in HORAS_DE_LUZ] or [h for _, h in horas]
+    nubes = [h["nubosidad"] for h in luz if h["nubosidad"] is not None]
+    if not nubes:
+        cielos = [c for c in codes if c <= 3]
+        return round(mean(cielos)) if cielos else max(codes)
+    media = mean(nubes)
+    return 0 if media < 15 else 1 if media < 35 else 2 if media < 70 else 3
 
 
 def consensus_hours(rows) -> dict[datetime, dict]:
@@ -253,8 +288,10 @@ def daily(rows, start_day, days: int) -> list[dict]:
         per_model_day[(model, t.astimezone(CHILE).date())].append(values)
     hours = consensus_hours(rows)
     hours_by_day: dict[object, list[dict]] = defaultdict(list)
+    horas_del_dia: dict[object, list[tuple[datetime, dict]]] = defaultdict(list)
     for t, h in hours.items():
         hours_by_day[t.astimezone(CHILE).date()].append(h)
+        horas_del_dia[t.astimezone(CHILE).date()].append((t, h))
 
     result = []
     for offset in range(days):
@@ -273,16 +310,16 @@ def daily(rows, start_day, days: int) -> list[dict]:
         hs = hours_by_day.get(day, [])
         if not hs:
             continue
-        codes = [h["estado_cielo"] for h in hs if h["estado_cielo"] is not None]
+        lluvia_dia = _lluvia_horaria(rain)   # mediana de los totales de cada modelo
         result.append({
             "fecha": day.isoformat(),
             "temperatura_max": _r(_avg(tmax)),
             "temperatura_min": _r(_avg(tmin)),
             "rango_max": [_r(min(tmax)), _r(max(tmax))] if tmax else None,
             "rango_min": [_r(min(tmin)), _r(max(tmin))] if tmin else None,
-            "estado_cielo": cielo_del_dia(codes),
+            "estado_cielo": cielo_del_dia(horas_del_dia[day], lluvia_dia),
             "precip_prob": _r(probabilidad_del_dia([h["precip_prob"] for h in hs]), 0),
-            "precipitacion": _r(_lluvia_horaria(rain)),   # mediana de los totales de cada modelo
+            "precipitacion": _r(lluvia_dia),
             "viento_max": _kmh(max((h["viento_vel"] for h in hs if h["viento_vel"] is not None), default=None)),
             "rafaga_max": _kmh(max((h["viento_rafaga"] for h in hs if h["viento_rafaga"] is not None), default=None)),
             "indice_uv_max": _r(max((h["indice_uv"] for h in hs if h["indice_uv"] is not None), default=None)),
