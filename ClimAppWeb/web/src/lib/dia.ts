@@ -17,9 +17,11 @@ type HoraDia = {
   precip_prob: number | null;
   precipitacion: number | null;
   nubosidad?: number | null;
+  neblina?: number | null;
 };
 
-type DiaLluvia = { fecha: string; estado_cielo: number | null; precip_prob: number | null; precipitacion: number | null };
+type DiaLluvia = { fecha: string; estado_cielo: number | null; precip_prob: number | null; precipitacion: number | null;
+  neblina?: number | null };
 
 const horaChile = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Santiago", hour: "2-digit", hour12: false });
 const fechaChile = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" });
@@ -70,6 +72,13 @@ export function cieloDelDia(horas: HoraDia[], lluviaMm: number | null, probDia: 
   return media < 15 ? 0 : media < 35 ? 1 : media < 70 ? 2 : 3;
 }
 
+/** Densidad de la neblina de un día: el nivel más alto que dura al menos 3 horas (si no, débil); ver snapshot.py. */
+export function neblinaDelDia(horas: HoraDia[]): number | null {
+  const niveles = horas.map((h) => h.neblina).filter((n): n is number => !!n);
+  if (niveles.length === 0) return null;
+  return [3, 2].find((k) => niveles.filter((n) => n >= k).length >= 3) ?? 1;
+}
+
 /**
  * La tarjeta de hoy con lo que queda del día: probabilidad, cielo y lluvia desde las horas vigentes
  * (`horas` ya empieza en la hora actual). Máxima y mínima no cambian (son del día completo).
@@ -84,11 +93,13 @@ export function restoDeHoy<D extends DiaLluvia>(dias: D[], horas: HoraDia[]): D[
     if (quedan.length === 0) return d;
     const prob = probabilidadDelDia(quedan.map((h) => h.precip_prob));
     const mm = Math.round(quedan.reduce((s, h) => s + (h.precipitacion ?? 0), 0) * 10) / 10;
+    const estado = cieloDelDia(quedan, mm, prob) ?? d.estado_cielo;
     return {
       ...d,
       precip_prob: prob == null ? d.precip_prob : Math.round(prob),
       precipitacion: mm,
-      estado_cielo: cieloDelDia(quedan, mm, prob) ?? d.estado_cielo,
+      estado_cielo: estado,
+      neblina: estado === 45 ? neblinaDelDia(quedan) : null,
     };
   });
 }

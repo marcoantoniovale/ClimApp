@@ -449,6 +449,12 @@ Costo objetivo MVP: ~1,5–10 USD/mes.
 - Corrección: el pendiente "sin corridas del 2 al 6 de noviembre" era un error de lectura (sí hubo corridas).
 - Prueba total: ETL 120, web 45; tipos, lint y build; precálculo en seco con datos reales (GitHub Actions, transacción deshecha) y web local con esos JSON en modo claro y oscuro (Quintero, Loncura, Punta Arenas, inicio).
 
+### 2026-11-28 — rama `ccr-4fc20060-hdky4r` (neblina según su densidad)
+- Pedido del usuario: ícono de la neblina según su densidad. Evaluado con 52 mil METAR de 21 aeropuertos (archivo de Iowa State, agosto a noviembre; [evaluar_neblina.py](ClimAppWeb/etl/scripts/evaluar_neblina.py)). Detalle en [docs/precision-evaluacion.md §13](docs/precision-evaluacion.md).
+- La humedad indica también la densidad, y el viento en calma la aumenta. **Índice** = humedad media ICON + ECMWF ± 1,5 por viento (< 5 km/h suma, ≥ 10 km/h resta); neblina desde 96 (antes humedad ≥ 93: 3,2 veces más horas que las observadas; CSI 0,150 → 0,182). **Niveles**: 96–98 "Neblina débil" (hubo neblina 16 %), 98–99,5 "Neblina" (24 %), ≥ 99,5 "Niebla densa" (39 %; < 1 km 25 %).
+- ETL (`snapshot.indice_neblina`, `nivel_neblina`, `neblina_del_dia`): campo `neblina` (1–3) en horas y días. Web: texto e ícono por nivel en "Ahora", hora a hora y días ([WeatherIcon.tsx](ClimAppWeb/web/src/components/WeatherIcon.tsx)); la tarjeta de hoy recalcula el nivel con las horas que quedan.
+- Pruebas: ETL 121, web 46; tipos, lint y build.
+
 ---
 
 ## 8. Pendientes
@@ -503,7 +509,7 @@ Propuestas en [docs/fase1-mapeo-requisitos.md §6](docs/fase1-mapeo-requisitos.m
 - [x] Rango de inicio de la lluvia entre modelos (2026-10-06): línea de próxima lluvia en "Ahora".
 - [ ] Lluvia y neblina (§10–§12; recalibrada el 2026-11-28): repetir en verano (lluvias del altiplano, dic–mar) e invierno con `etl/scripts/evaluar_lluvia.py` + `evaluacion_lluvia/` (README); revisar `PROB_CALIBRACION`, `LLUVIA_MM` (0,5 mm), `PROB_HORA_MIN`, `CHUBASCOS_PROB` y `NEBLINA_HR` (93 %). La neblina no es evaluable sin METAR guardados. Vigilar errores 429 de Open-Meteo con UKMO/JMA.
 - [ ] Revisar la validación fuera de muestra (`algoritmo_validacion`, desde el 2026-11-28) antes de la próxima recalibración de temperatura.
-- [ ] **Ícono de neblina según su densidad** (pedido del usuario, 2026-11-28): hoy hay un solo ícono ("Neblina", código 45 por humedad ≥ 93 % sin lluvia). Buscar cómo distinguir neblina débil / densa / niebla (p. ej. visibilidad de GFS, humedad, punto de rocío vs temperatura, nubosidad baja) y validarlo contra METAR de aeropuertos (visibilidad); luego variantes del ícono en [WeatherIcon.tsx](ClimAppWeb/web/src/components/WeatherIcon.tsx) (más o menos líneas/opacidad) y textos ("Neblina débil", "Neblina", "Niebla densa").
+- [x] **Ícono de neblina según su densidad** (2026-11-28, §13). Pendiente: revisar en invierno (temporada de niebla costera) con `evaluar_neblina.py`.
 - [ ] Opcional: Vercel Speed Insights (velocidad real en celulares).
 - [ ] **Upstash** (2026-10-29): el usuario sigue en el plan gratuito; mientras esté bloqueado la web lee el respaldo de GitHub (etiqueta `datos`). Tras el reinicio mensual, revisar en la consola de Upstash el uso diario (comandos y transferencia); esperado ~300 comandos y ~75 MB al día de escrituras más las lecturas de la web. Desde el 2026-10-29 los pronósticos por ubicación se leen de GitHub; si aun así se acerca al límite, subir el `revalidate` de las páginas (hoy 10 min).
 - [ ] Tras el reinicio de Upstash: verificar que `respaldo_publicado` escribe la clave `respaldo` y que la web lee `loc` desde el commit (no desde la etiqueta).

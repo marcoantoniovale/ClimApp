@@ -45,3 +45,16 @@ test("hora más probable", () => {
   assert.equal(horaMasProbable(hs)?.hora, "2026-11-20T15:00:00-03:00");
   assert.equal(horaMasProbable([]), null);
 });
+
+test("densidad de la neblina del día y su texto", async () => {
+  const { cielo } = await import("../src/lib/format.ts");
+  const { neblinaDelDia } = await import("../src/lib/dia.ts");
+  const hs = (ns: (number | null)[]) => ns.map((n, i) => ({ hora: `2026-11-20T0${i}:00:00-03:00`, estado_cielo: 45, precip_prob: 0, precipitacion: 0, neblina: n }));
+  assert.equal(neblinaDelDia(hs([1, 3, 3, 3, 2])), 3);
+  assert.equal(neblinaDelDia(hs([1, 2, 3])), 1);
+  assert.equal(neblinaDelDia(hs([null])), null);
+  assert.equal(cielo(45, 1).texto, "Neblina débil");
+  assert.equal(cielo(45, 3).texto, "Niebla densa");
+  assert.equal(cielo(45).texto, "Neblina");
+  assert.equal(cielo(3, 3).texto, "Nublado");
+});

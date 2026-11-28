@@ -63,11 +63,14 @@ def main(d):
     filas = []
     for (icao, t), r in obs.items():
         c = clase_obs(r)
-        m = mod.get((icao, t + H))   # Open-Meteo rotula con el fin de la hora; el METAR es instantáneo
+        # Humedad, temperatura, nubes y viento de Open-Meteo son instantáneos (como el METAR): misma hora.
+        # La lluvia es del período que termina en el rótulo: se miran las dos horas vecinas.
+        m = mod.get((icao, t))
         if c is None or m is None:
             continue
         x = rasgos(m)
-        if x is None or x["lluvia"] >= 0.1:
+        sig = rasgos(mod.get((icao, t + H)) or m) or x
+        if x is None or max(x["lluvia"], sig["lluvia"]) >= 0.1:
             continue
         filas.append((c, x, icao))
     print(f"{len(filas)} horas sin lluvia; clases observadas:",

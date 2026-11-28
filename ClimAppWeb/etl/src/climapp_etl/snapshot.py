@@ -125,7 +125,27 @@ def probabilidad_del_dia(probs: list[float]) -> float | None:
 
 LLUVIA_MM = 0.5          # mediana de modelos para que una hora "llueva" (§11; antes 0,2: el doble de horas)
 DEBIL_MM = 1.0           # bajo esto, lluvia (o chubasco) débil
-NEBLINA_HR = 93          # humedad media (%) para neblina, sin lluvia (§10)
+# Neblina (§13): índice = humedad media ICON + ECMWF (%) + 1,5 con viento < 5 km/h − 1,5 con ≥ 10 km/h. Con
+# 52 mil METAR (agosto a noviembre): desde 96, CSI 0,182 (antes, humedad ≥ 93: 0,150, con 3,2 veces más horas
+# pronosticadas que observadas). La densidad sube con el índice: 96–98 neblina débil (hubo neblina 16 % de las
+# horas), 98–99,5 neblina (24 %), ≥ 99,5 niebla densa (39 %; visibilidad < 1 km 25 %).
+NEBLINA_INDICE = 96.0
+NEBLINA_NIVELES = (96.0, 98.0, 99.5)   # inicio de los niveles 1 (débil), 2 (neblina) y 3 (niebla densa)
+
+
+def indice_neblina(h: dict) -> float | None:
+    """Humedad ajustada por el viento (km/h; el viento de las horas viene en m/s)."""
+    if h.get("humedad") is None:
+        return None
+    viento = None if h.get("viento_vel") is None else ms_to_kmh(h["viento_vel"])
+    return h["humedad"] + (1.5 if viento is not None and viento < 5 else -1.5 if viento is not None and viento >= 10 else 0)
+
+
+def nivel_neblina(indice: float | None) -> int | None:
+    """1 débil, 2 neblina, 3 niebla densa (None bajo el umbral)."""
+    if indice is None or indice < NEBLINA_NIVELES[0]:
+        return None
+    return 3 if indice >= NEBLINA_NIVELES[2] else 2 if indice >= NEBLINA_NIVELES[1] else 1
 _NIEVE_TORMENTA = {71, 73, 75, 77, 85, 86, 95, 96, 99}
 _HELADA = {56, 57, 66, 67}
 _LLUVIA_MODELO = set(range(51, 68)) | {80, 81, 82}
@@ -172,8 +192,9 @@ def cielo_por_hora(hours: dict[datetime, dict]) -> None:
                 h["estado_cielo"] = 51 if mm < 0.5 else 53
             else:
                 h["estado_cielo"] = 61 if mm < DEBIL_MM else 63 if mm < 4 else 65
-        elif h["humedad"] is not None and h["humedad"] >= NEBLINA_HR and mm < 0.1:
+        elif mm < 0.1 and (nivel := nivel_neblina(indice_neblina(h))):
             h["estado_cielo"] = 45
+            h["neblina"] = nivel
         elif code is None or code in _LLUVIA_MODELO or code in (45, 48):
             h["estado_cielo"] = None if code is None and h["nubosidad"] is None else _nubes(h["nubosidad"])
 
@@ -264,6 +285,14 @@ def cielo_del_dia(horas: list[tuple[datetime, dict]], lluvia_mm: float | None = 
     return 0 if media < 15 else 1 if media < 35 else 2 if media < 70 else 3
 
 
+def neblina_del_dia(horas: list[tuple[datetime, dict]]) -> int | None:
+    """Densidad de la neblina de un día: el nivel más alto que dura al menos 3 horas (si no, débil)."""
+    niveles = [h.get("neblina") for _, h in horas if h.get("neblina")]
+    if not niveles:
+        return None
+    return next((k for k in (3, 2) if sum(n >= k for n in niveles) >= 3), 1)
+
+
 def consensus_hours(rows) -> dict[datetime, dict]:
     """rows: (modelo, valid_time, valores) → por hora: promedio de modelos y rango de temperatura;
     lluvia: mediana de modelos; cielo ajustado con cielo_por_hora."""
@@ -336,7 +365,8 @@ def daily(rows, start_day, days: int) -> list[dict]:
             "temperatura_min": _r(_avg(tmin)),
             "rango_max": [_r(min(tmax)), _r(max(tmax))] if tmax else None,
             "rango_min": [_r(min(tmin)), _r(max(tmin))] if tmin else None,
-            "estado_cielo": cielo_del_dia(horas_del_dia[day], lluvia_dia, prob_dia),
+            "estado_cielo": (cielo := cielo_del_dia(horas_del_dia[day], lluvia_dia, prob_dia)),
+            "neblina": neblina_del_dia(horas_del_dia[day]) if cielo == 45 else None,
             "precip_prob": _r(prob_dia, 0),
             "precipitacion": _r(lluvia_dia),
             "viento_max": _kmh(max((h["viento_vel"] for h in hs if h["viento_vel"] is not None), default=None)),
@@ -417,6 +447,7 @@ def build(location: dict, rows, marine, observation: dict | None, fetched_at: da
             "visibilidad": _r(h["visibilidad"], -2),
             "isoterma_0": _r(h["isoterma_0"], -1),
             "nieve": _r(h["nieve"]),
+            "neblina": h.get("neblina"),
         } for t, h in upcoming],
         "dias": dias,
         "proxima_lluvia": proxima_lluvia(rows, hours, current_hour),

@@ -51,6 +51,7 @@ export type Hora = {
   visibilidad?: number | null;  // m (GFS)
   isoterma_0?: number | null;   // m
   nieve?: number | null;        // cm/h
+  neblina?: number | null;      // densidad si el cielo es neblina: 1 débil, 2 neblina, 3 niebla densa
 };
 
 export type Dia = {
@@ -68,6 +69,7 @@ export type Dia = {
   viento_dir?: number | null;
   nieve?: number | null;
   isoterma_0_min?: number | null;
+  neblina?: number | null;      // densidad si el día es de neblina (1–3)
   horas: number;
 };
 

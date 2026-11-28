@@ -9,3 +9,5 @@
    - `python calibrar.py DIR`: ajusta `PROB_CALIBRACION` (validación cruzada octubre ↔ noviembre).
    - `python diaria.py DIR`: probabilidad del día y del resto del día.
    - `python coherencia.py DIR`: ícono del día frente a la probabilidad y a lo medido.
+3. Neblina: datos con `python ../evaluar_neblina.py --desde … --hasta … --salida DIR` (METAR de Iowa State + modelos) y
+   análisis con `python neblina.py DIR`.
