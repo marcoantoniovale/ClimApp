@@ -229,9 +229,12 @@ def test_intensidad_por_milimetros_y_tipo_del_modelo():
 
 
 def test_neblina_por_humedad_y_no_por_codigo_del_modelo():
-    h = _horas([0.0, 0.0, 0.0], humedad=95.0, codigo=3)
+    h = _horas([0.0, 0.0, 0.0], humedad=97.0, codigo=3)
     snapshot.cielo_por_hora(h)
-    assert all(x["estado_cielo"] == 45 for x in h.values())
+    assert all(x["estado_cielo"] == 45 and x["neblina"] == 1 for x in h.values())
+    no = _horas([0.0, 0.0, 0.0], humedad=95.0, codigo=3)            # 95 % sin calma: bajo el umbral (§13)
+    snapshot.cielo_por_hora(no)
+    assert all(x["estado_cielo"] == 3 for x in no.values())
     seca = _horas([0.0, 0.0, 0.0], humedad=85.0, codigo=45, nubosidad=40.0)
     snapshot.cielo_por_hora(seca)
     assert all(x["estado_cielo"] == 2 for x in seca.values())       # código 45 del modelo con HR 85 %: parcial
@@ -337,3 +340,17 @@ def test_tormenta_o_nieve_sin_precipitacion_no_se_muestran():
         h["nieve"] = 0.4
     snapshot.cielo_por_hora(nieve)
     assert all(h["estado_cielo"] == 73 for h in nieve.values())     # nieve pronosticada: se mantiene
+
+
+def test_densidad_de_la_neblina():
+    def nivel(humedad, viento_ms=None):
+        return snapshot.nivel_neblina(snapshot.indice_neblina({"humedad": humedad, "viento_vel": viento_ms}))
+    assert nivel(95.0) is None and nivel(97.0) == 1 and nivel(98.5) == 2 and nivel(99.6) == 3
+    assert nivel(95.0, 0.5) == 1            # en calma (< 5 km/h) la neblina es más probable y más densa
+    assert nivel(97.0, 4.0) is None         # con viento (≥ 10 km/h) se disipa
+    assert nivel(None) is None
+    t0 = datetime(2026, 11, 20, 3, tzinfo=timezone.utc)
+    horas = [(t0 + timedelta(hours=i), {"neblina": n}) for i, n in enumerate([1, 1, 3, 3, 3, 2, None])]
+    assert snapshot.neblina_del_dia(horas) == 3
+    assert snapshot.neblina_del_dia(horas[:2] + horas[5:]) == 1
+    assert snapshot.neblina_del_dia([(t0, {})]) is None

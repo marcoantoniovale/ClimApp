@@ -51,7 +51,8 @@ export default function Ahora({
   // Lluvia medida (lib/lluvia.ts): en el servidor se compara con la mitad de la hora mostrada.
   const medida = ahora ? estadoLluvia(lluvia, minuto ?? Date.parse(ahora.hora) + 30 * 60_000) : null;
   const { codigo, nota } = cieloAhora(ahora?.estado_cielo, ahora?.nubosidad, medida);
-  const estado = cielo(codigo);
+  const neblina = codigo === 45 ? ahora?.neblina : null;
+  const estado = cielo(codigo, neblina);
   const estimada = minuto != null ? estimacionActual(horas, ancla, minuto) : null;
   const temperatura = estimada?.temperatura ?? ahora?.temperatura;
   const sensacion = estimada?.sensacion_termica ?? ahora?.sensacion_termica;
@@ -75,7 +76,7 @@ export default function Ahora({
 
       {ahora ? (
         <div className="mt-4 flex items-center gap-4">
-          <WeatherIcon code={codigo} night={esNoche(ahora.hora)} size={84} className="shrink-0" />
+          <WeatherIcon code={codigo} neblina={neblina} night={esNoche(ahora.hora)} size={84} className="shrink-0" />
           <div className="min-w-0">
             <p className="text-6xl font-extralight leading-none tracking-tighter">{grados1(temperatura)}</p>
             <p className="mt-1 text-lg font-medium text-slate-100">

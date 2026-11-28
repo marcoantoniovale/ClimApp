@@ -264,3 +264,21 @@ Con las funciones del ETL (sesgo aprendido hasta el 19-oct, sin renovar, evaluad
 Primera medición con los datos de producción (7 días hasta el 27-nov, 20.438 horas): ICON 1,203 °C → con estación 0,931 °C (fuera de muestra; dentro de muestra daba 0,871) → 1 h después de la medición 0,547 °C (0,536). La cifra anterior era ~0,06 °C optimista; la mejora del algoritmo se mantiene.
 
 **Tormenta y nieve por hora.** El código del cielo de cada hora viene de ICON y ECMWF y, con dos modelos, gana el más severo: 76 de 98 horas con tormenta y 35 de 76 con nieve no tenían precipitación en la mediana (p. ej. Santiago, 1-dic: "Tormenta" con 9 % y 0 mm). Ahora (`snapshot.cielo_por_hora`) la tormenta y la nieve se muestran solo con ≥ 0,1 mm en la mediana (o nieve pronosticada); si no, manda la nubosidad.
+
+## 13. Densidad de la neblina (2026-11-28)
+
+**Datos**: METAR de 21 aeropuertos (archivo de Iowa State, 1-ago a 27-nov; 42.119 horas sin lluvia, 1.454 con neblina o niebla) y la corrida más reciente de ICON, ECMWF y GFS en cada aeropuerto (corridas previas de Open-Meteo). Clases observadas: débil (visibilidad 3–5 km o BR), neblina (1–3 km), niebla (< 1 km o FG). Herramientas: `etl/scripts/evaluar_neblina.py` y `etl/scripts/evaluacion_lluvia/neblina.py`.
+
+**La humedad también mide la densidad.** Con humedad media ICON + ECMWF de 93–96 % hubo neblina 10 % de las horas (niebla 5 %); 96–98 %, 18 % (8 %); ≥ 98 %, 37 % (23 %). El viento en calma la favorece (98–100 % y < 5 km/h: 40 %; con 5–10 km/h: 24 %) y la diferencia temperatura − punto de rocío < 0,5 °C también (30 %). La visibilidad de GFS no sirve (casi siempre > 20 km).
+
+**Detección.** La regla del §10 (humedad ≥ 93 %) pronosticaba neblina en 3,2 veces más horas que las observadas (83 % de falsas alarmas; CSI 0,150). Índice nuevo = humedad + 1,5 con viento < 5 km/h − 1,5 con ≥ 10 km/h; neblina desde 96: CSI 0,182 (ago–sep 0,216, oct–nov 0,130), 1,8 veces las horas observadas.
+
+**Niveles** (`snapshot.NEBLINA_NIVELES`, campo `neblina` de horas y días):
+
+| Índice | Nivel (texto) | Horas | Hubo neblina | ≤ 3 km | Niebla < 1 km |
+|---|---|---|---|---|---|
+| 96–98 | 1 · Neblina débil | 1.314 | 16 % | 11 % | 8 % |
+| 98–99,5 | 2 · Neblina | 676 | 24 % | 16 % | 11 % |
+| ≥ 99,5 | 3 · Niebla densa | 670 | 39 % | 30 % | 25 % |
+
+El nivel mezcla probabilidad y densidad (con más humedad la neblina es más probable y más espesa): sigue siendo una señal débil, como toda niebla con modelos globales. El día de neblina toma el nivel más alto que dure ≥ 3 horas. Íconos (`WeatherIcon`): débil, sol o luna con dos líneas tenues; neblina, nube y tres líneas; niebla densa, franjas gruesas que lo tapan todo.

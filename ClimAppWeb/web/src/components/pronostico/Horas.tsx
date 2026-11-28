@@ -34,12 +34,12 @@ export default function Horas({ horas, id, etiquetaId }: { horas: Hora[]; id: st
             <details className="group">
               <summary className="grid cursor-pointer list-none grid-cols-[3.25rem_2.25rem_3rem_1fr_auto] items-center gap-2 py-2.5 focus-visible:outline-2 focus-visible:outline-climapp-teal [&::-webkit-details-marker]:hidden">
                 <span className="text-sm font-medium text-slate-300">{hora(h.hora)}</span>
-                <WeatherIcon code={h.estado_cielo} night={esNoche(h.hora)} size={32} />
+                <WeatherIcon code={h.estado_cielo} neblina={h.neblina} night={esNoche(h.hora)} size={32} />
                 <span className="text-lg font-semibold text-white">{grados(h.temperatura)}</span>
                 <span className={`text-sm ${lluvia ? "text-sky-300" : "text-slate-400"}`}>
                   {h.precip_prob ?? 0} %
                   {h.precipitacion ? <span className="text-xs"> · {h.precipitacion.toLocaleString("es-CL")} mm</span> : null}
-                  <span className="sr-only">, {cielo(h.estado_cielo).texto}</span>
+                  <span className="sr-only">, {cielo(h.estado_cielo, h.neblina).texto}</span>
                 </span>
                 <span className="flex items-center gap-1 text-sm text-slate-300">
                   <Flecha desde={h.viento_dir} />
@@ -50,7 +50,7 @@ export default function Horas({ horas, id, etiquetaId }: { horas: Hora[]; id: st
                 </span>
               </summary>
               <dl className="mb-3 grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-climapp-bg/60 p-3 sm:grid-cols-4">
-                <Dato label="Estado" valor={cielo(h.estado_cielo).texto} />
+                <Dato label="Estado" valor={cielo(h.estado_cielo, h.neblina).texto} />
                 <Dato label="Sensación térmica" valor={grados(h.sensacion_termica)} />
                 <Dato label="Viento" valor={`${viento.valor(h.viento)} ${viento.unidad} ${cardinal(h.viento_dir)}`}
                   detalle={h.rafaga != null ? `ráfagas ${viento.valor(h.rafaga)} ${viento.unidad}` : undefined} />

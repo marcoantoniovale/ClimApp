@@ -69,16 +69,19 @@ function Drizzle({ n }: { n: number }) {
 
 export default function WeatherIcon({
   code,
+  neblina,
   night = false,
   size = 40,
   className,
 }: {
   code: number | null | undefined;
+  /** Densidad de la neblina (1 débil, 2 neblina, 3 niebla densa); sin dato, el ícono intermedio. */
+  neblina?: number | null;
   night?: boolean;
   size?: number;
   className?: string;
 }) {
-  const { tipo, texto } = cielo(code);
+  const { tipo, texto } = cielo(code, neblina);
   const nivel = Math.max(1, intensidad(code));
 
   let content: ReactNode;
@@ -106,16 +109,40 @@ export default function WeatherIcon({
       content = (<><Cloud color={GREY} y={-6} /><Cloud y={2} /></>);
       break;
     case "niebla":
-      content = (
-        <>
-          <Cloud color={GREY} y={-14} scale={1} />
-          <g stroke={GREY} strokeWidth="4" strokeLinecap="round">
-            <line x1="12" y1="42" x2="52" y2="42" />
-            <line x1="8" y1="51" x2="46" y2="51" />
-            <line x1="18" y1="60" x2="56" y2="60" />
+      // Densidad: débil (se ve el sol o la luna, dos líneas tenues), neblina (nube y tres líneas) y niebla densa
+      // (franjas gruesas que lo tapan todo).
+      if (neblina === 1) {
+        content = (
+          <>
+            {night ? <Moon cx={32} cy={24} r={14} /> : <Sun cx={32} cy={24} r={11} rays={false} />}
+            <g stroke={GREY} strokeWidth="4" strokeLinecap="round" opacity="0.9">
+              <line x1="10" y1="42" x2="54" y2="42" />
+              <line x1="16" y1="52" x2="48" y2="52" />
+            </g>
+          </>
+        );
+      } else if (neblina === 3) {
+        content = (
+          <g stroke={DARK} strokeWidth="6" strokeLinecap="round">
+            <line x1="8" y1="14" x2="56" y2="14" />
+            <line x1="12" y1="24" x2="52" y2="24" />
+            <line x1="6" y1="34" x2="58" y2="34" />
+            <line x1="12" y1="44" x2="52" y2="44" />
+            <line x1="8" y1="54" x2="56" y2="54" />
           </g>
-        </>
-      );
+        );
+      } else {
+        content = (
+          <>
+            <Cloud color={GREY} y={-14} scale={1} />
+            <g stroke={GREY} strokeWidth="4" strokeLinecap="round">
+              <line x1="12" y1="42" x2="52" y2="42" />
+              <line x1="8" y1="51" x2="46" y2="51" />
+              <line x1="18" y1="60" x2="56" y2="60" />
+            </g>
+          </>
+        );
+      }
       break;
     case "llovizna":
       content = (<><Cloud y={-8} /><Drizzle n={nivel} /></>);

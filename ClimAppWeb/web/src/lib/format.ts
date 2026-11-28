@@ -49,7 +49,7 @@ const WMO: Record<number, [string, Cielo]> = {
   1: ["Mayormente despejado", "pocas_nubes"],
   2: ["Parcialmente nublado", "parcial"],
   3: ["Nublado", "nublado"],
-  45: ["Neblina", "niebla"],   // ETL: humedad ≥ 93 % sin lluvia (incluye niebla y neblina, §10)
+  45: ["Neblina", "niebla"],   // ETL: humedad ajustada por viento ≥ 96 % sin lluvia; densidad en `neblina` (§13)
   48: ["Niebla con escarcha", "niebla"],
   51: ["Llovizna débil", "llovizna"],
   53: ["Llovizna", "llovizna"],
@@ -84,7 +84,11 @@ export function intensidad(code: number | null | undefined): 0 | 1 | 2 | 3 {
   return 0;
 }
 
-export function cielo(code: number | null | undefined): { texto: string; tipo: Cielo } {
+/** Texto de la neblina según su densidad (ETL, snapshot.nivel_neblina: 1 débil, 2 neblina, 3 niebla densa). */
+const NEBLINA = ["Neblina", "Neblina débil", "Neblina", "Niebla densa"];
+
+export function cielo(code: number | null | undefined, neblina?: number | null): { texto: string; tipo: Cielo } {
+  if (code === 45 && neblina) return { texto: NEBLINA[neblina] ?? "Neblina", tipo: "niebla" };
   const entry = code == null ? undefined : WMO[code];
   return entry ? { texto: entry[0], tipo: entry[1] } : { texto: "Sin dato", tipo: "nublado" };
 }

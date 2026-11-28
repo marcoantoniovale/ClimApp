@@ -41,7 +41,7 @@ export default function Dias({
             id={`dia-${d.fecha}`}
             aria-selected={activo}
             aria-controls={panelId}
-            aria-label={`${diaLargo(d.fecha)}: ${cielo(d.estado_cielo).texto}, máxima ${grados(d.temperatura_max)}, mínima ${grados(d.temperatura_min)}, lluvia ${d.precip_prob ?? 0} %`}
+            aria-label={`${diaLargo(d.fecha)}: ${cielo(d.estado_cielo, d.neblina).texto}, máxima ${grados(d.temperatura_max)}, mínima ${grados(d.temperatura_min)}, lluvia ${d.precip_prob ?? 0} %`}
             onClick={() => onSeleccionar(i)}
             className={`flex min-w-0 flex-col items-center rounded-2xl border px-0.5 py-2 text-center transition-colors focus-visible:outline-2 focus-visible:outline-climapp-teal sm:px-2 sm:py-3 ${
               activo ? "border-climapp-teal bg-climapp-teal/15" : "border-climapp-line bg-climapp-card/70 hover:border-slate-500"
@@ -51,7 +51,7 @@ export default function Dias({
               <span className="sm:hidden">{nombreCorto(d.fecha)}</span>
               <span className="hidden sm:inline">{nombreDia(d.fecha)}</span>
             </span>
-            <WeatherIcon code={d.estado_cielo} size={30} className="my-1 sm:h-9 sm:w-9" />
+            <WeatherIcon code={d.estado_cielo} neblina={d.neblina} size={30} className="my-1 sm:h-9 sm:w-9" />
             <span className="text-xs font-semibold text-white sm:text-sm">{grados(d.temperatura_max)}</span>
             <span className="text-xs text-slate-400">{grados(d.temperatura_min)}</span>
             <span className={`mt-1 text-[11px] sm:text-xs ${d.precip_prob && d.precip_prob >= 30 ? "text-sky-300" : "text-slate-400"}`}>
