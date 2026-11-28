@@ -1,6 +1,6 @@
 # TEMPORAL: prueba del precálculo y de la validación con el código de esta rama y los datos reales, SIN
 # escribir en producción (transacción que se deshace, sin credenciales de Upstash). Deja los JSON en la rama
-# eval/lluvia-datos para revisarlos en la web local. Se elimina antes de fusionar.
+# eval/lluvia-datos para revisarlos en la web local. Se elimina antes de fusionar. (2)
 name: Evaluación lluvia (temporal)
 on:
   push:

@@ -153,6 +153,11 @@ def cielo_por_hora(hours: dict[datetime, dict]) -> None:
         llueve = t in lluvia
         code, mm = h["estado_cielo"], h["precipitacion"] or 0
         if code in _NIEVE_TORMENTA:
+            # El código viene de ICON/ECMWF y con dos modelos gana el más severo: sin precipitación en la mediana
+            # (ni nieve), una tormenta o nevada es de un solo modelo (76 de 98 horas de tormenta el 2026-11-28, §12).
+            if mm >= 0.1 or (code not in (95, 96, 99) and (h.get("nieve") or 0) > 0):
+                continue
+            h["estado_cielo"] = _nubes(h["nubosidad"])
             continue
         if llueve:
             if code in _HELADA:

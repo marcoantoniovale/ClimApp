@@ -223,9 +223,9 @@ def test_intensidad_por_milimetros_y_tipo_del_modelo():
     h = _horas([0.7, 2.0, 6.0], codigo=81)
     snapshot.cielo_por_hora(h)
     assert [x["estado_cielo"] for x in h.values()] == [80, 81, 82]
-    nieve = _horas([0.0, 0.0, 0.0], codigo=73)
+    nieve = _horas([0.3, 0.3, 0.3], codigo=73)
     snapshot.cielo_por_hora(nieve)
-    assert all(x["estado_cielo"] == 73 for x in nieve.values())    # nieve y tormenta: código del modelo
+    assert all(x["estado_cielo"] == 73 for x in nieve.values())    # nieve y tormenta con precipitación: código del modelo
 
 
 def test_neblina_por_humedad_y_no_por_codigo_del_modelo():
@@ -320,3 +320,19 @@ def test_puertos_de_norte_a_sur_con_islas_al_final_de_su_region():
     payloads = {l["id"]: {"horas": [], "dias": [], "marino": None} for l in locs}
     orden = [p["nombre"] for p in _puertos_payload(locs, payloads, NOW)["puertos"]]
     assert orden == ["Arica", "Coquimbo", "Valparaíso", "Hanga Roa"]
+
+
+def test_tormenta_o_nieve_sin_precipitacion_no_se_muestran():
+    horas = _horas([0.0, 0.0, 0.0], codigo=95)
+    for h in horas.values():
+        h["nubosidad"] = 50.0
+    snapshot.cielo_por_hora(horas)
+    assert all(h["estado_cielo"] == 2 for h in horas.values())      # un solo modelo con tormenta y 0 mm: nubes
+    con_lluvia = _horas([1.2, 1.2, 1.2], codigo=95)
+    snapshot.cielo_por_hora(con_lluvia)
+    assert all(h["estado_cielo"] == 95 for h in con_lluvia.values())
+    nieve = _horas([0.0, 0.0, 0.0], codigo=73)
+    for h in nieve.values():
+        h["nieve"] = 0.4
+    snapshot.cielo_por_hora(nieve)
+    assert all(h["estado_cielo"] == 73 for h in nieve.values())     # nieve pronosticada: se mantiene
