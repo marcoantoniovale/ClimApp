@@ -6,7 +6,7 @@ function Arrow({ deg }: { deg: number | null }) {
   if (deg == null) return null;
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style={{ transform: `rotate(${deg + 180}deg)` }}>
-      <path d="M12 3v18M12 3l-6 6M12 3l6 6" fill="none" stroke="#cbd5e1" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M12 3v18M12 3l-6 6M12 3l6 6" fill="none" stroke="currentColor" className="text-slate-300" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

@@ -53,7 +53,8 @@ def test_dias_en_hora_de_chile_con_rango_entre_modelos():
     assert dias[0]["fecha"] == "2026-10-01"
     d1 = dias[1]                                   # primer día completo
     assert d1["rango_max"][0] < d1["temperatura_max"] < d1["rango_max"][1]
-    assert d1["estado_cielo"] == 1
+    assert d1["estado_cielo"] == 80       # solo ICON llueve todo el día: sin horas de lluvia de consenso, pero
+    assert d1["precip_prob"] >= 40         # ≥ 40 % en el día → chubascos débiles (§12)
     assert d1["precipitacion"] == 0      # solo ICON llueve: la mediana de los 3 totales es 0 (§10)
     assert d1["viento_max"] == 18
 
@@ -222,9 +223,9 @@ def test_intensidad_por_milimetros_y_tipo_del_modelo():
     h = _horas([0.7, 2.0, 6.0], codigo=81)
     snapshot.cielo_por_hora(h)
     assert [x["estado_cielo"] for x in h.values()] == [80, 81, 82]
-    nieve = _horas([0.0, 0.0, 0.0], codigo=73)
+    nieve = _horas([0.3, 0.3, 0.3], codigo=73)
     snapshot.cielo_por_hora(nieve)
-    assert all(x["estado_cielo"] == 73 for x in nieve.values())    # nieve y tormenta: código del modelo
+    assert all(x["estado_cielo"] == 73 for x in nieve.values())    # nieve y tormenta con precipitación: código del modelo
 
 
 def test_neblina_por_humedad_y_no_por_codigo_del_modelo():
@@ -239,18 +240,48 @@ def test_neblina_por_humedad_y_no_por_codigo_del_modelo():
     assert all(x["estado_cielo"] == 63 for x in lluvia.values())    # con lluvia manda la lluvia
 
 
+def _dia(codigos, nubes=None, mm=None):
+    """Horas de un día de Chile (00:00 → 23:00) para cielo_del_dia."""
+    t0 = datetime(2026, 11, 20, 3, tzinfo=timezone.utc)   # 00:00 de Chile (UTC−3)
+    return [(t0 + timedelta(hours=i), {"estado_cielo": c, "nubosidad": (nubes[i] if nubes else None),
+                                        "precipitacion": (mm[i] if mm else 0.0)}) for i, c in enumerate(codigos)]
+
+
 def test_cielo_del_dia_y_neblina():
-    assert snapshot.cielo_del_dia([45, 45, 3, 3, 2] + [1] * 19) == 3          # 2 h de neblina: manda el resto
-    assert snapshot.cielo_del_dia([45] * 8 + [3] * 16) == 45                 # neblina buena parte del día
-    assert snapshot.cielo_del_dia([45] * 10 + [61] * 3 + [3] * 11) == 61     # la lluvia manda sobre la neblina
+    assert snapshot.cielo_del_dia(_dia([45, 45, 3, 3, 2] + [1] * 19)) == 1      # 2 h de neblina: manda el resto
+    assert snapshot.cielo_del_dia(_dia([45] * 8 + [3] * 16)) == 45              # neblina buena parte del día
+    assert snapshot.cielo_del_dia(_dia([45] * 10 + [61] * 3 + [3] * 11), 1.0) == 80   # la lluvia manda sobre la neblina
     assert snapshot.cielo_del_dia([]) is None
 
 
+def test_cielo_del_dia_no_es_el_peor_momento():
+    # una hora de llovizna de madrugada en un día de sol: chubascos débiles, no "Lluvia"
+    assert snapshot.cielo_del_dia(_dia([51] + [0] * 23), 0.3) == 80
+    # día lluvioso: ≥ 6 h o ≥ 5 mm → lluvia, con la intensidad del total
+    assert snapshot.cielo_del_dia(_dia([61] * 8 + [3] * 16), 3.0) == 63
+    assert snapshot.cielo_del_dia(_dia([63] * 3 + [3] * 21), 12.0) == 65
+    assert snapshot.cielo_del_dia(_dia([61] * 2 + [3] * 22), 1.2) == 80
+    # solo llovizna → llovizna
+    assert snapshot.cielo_del_dia(_dia([53] * 7 + [3] * 17), 1.0) == 51
+    # día seco: nubosidad media de las horas de luz (la madrugada nublada no cuenta)
+    nubes = [100] * 8 + [10] * 12 + [100] * 4
+    assert snapshot.cielo_del_dia(_dia([3] * 8 + [0] * 12 + [3] * 4, nubes)) == 0
+    assert snapshot.cielo_del_dia(_dia([2] * 24, [50] * 24)) == 2
+    assert snapshot.cielo_del_dia(_dia([1] * 24, [25] * 24)) == 1
+    # sin horas de lluvia pero con ≥ 40 % en el día: chubascos débiles (el ícono no contradice el %)
+    assert snapshot.cielo_del_dia(_dia([1] * 24, [20] * 24), 0.0, 45) == 80
+    assert snapshot.cielo_del_dia(_dia([1] * 24, [20] * 24), 0.0, 35) == 1
+    # tormenta y nieve mandan
+    assert snapshot.cielo_del_dia(_dia([95] + [61] * 10 + [3] * 13), 8.0) == 95
+    assert snapshot.cielo_del_dia(_dia([73] * 3 + [3] * 21)) == 73
+
+
 def test_probabilidad_calibrada():
-    # Media ICON + ECMWF de 90 %: todos los modelos con 0,5 mm ~48 %, con 3 mm ~63 %; si casi ninguno llueve, ~15 %.
-    assert 45 < snapshot.probabilidad_calibrada(90, [0.5] * 5) < 52
-    assert 60 < snapshot.probabilidad_calibrada(90, [3.0] * 5) < 66
-    assert 10 < snapshot.probabilidad_calibrada(90, [0.5, 0, 0, 0, 0]) < 20
+    # Media ICON + ECMWF de 90 % (calibración del 2026-11-28, §12): todos los modelos con 0,5 mm ~37 %, con
+    # 3 mm ~56 %; si casi ninguno llueve, ~6 %.
+    assert 33 < snapshot.probabilidad_calibrada(90, [0.5] * 5) < 40
+    assert 52 < snapshot.probabilidad_calibrada(90, [3.0] * 5) < 60
+    assert 3 < snapshot.probabilidad_calibrada(90, [0.5, 0, 0, 0, 0]) < 9
     assert snapshot.probabilidad_calibrada(10, [0] * 5) < 5
     sube = [snapshot.probabilidad_calibrada(p, [0.3, 0.3, 0.0, 0.0, 0.0]) for p in (10, 30, 50, 70, 90)]
     assert sube == sorted(sube)                                       # monótona en la probabilidad de los modelos
@@ -261,6 +292,8 @@ def test_probabilidad_calibrada():
 def test_probabilidad_del_dia():
     assert snapshot.probabilidad_del_dia([50, 50, 50, 50]) == pytest.approx(100 * (1 - (0.5 ** 4) ** 0.5))   # 75 %
     assert snapshot.probabilidad_del_dia([5] * 24) > max([5] * 24)    # varias horas suman
+    assert snapshot.probabilidad_del_dia([80] + [0] * 23) == 80        # nunca menos que la hora más probable
+    assert snapshot.probabilidad_del_dia([0.3] * 21) == pytest.approx(0.3)   # horas en "0 %": el día no suma 10 %
     assert snapshot.probabilidad_del_dia([None, None]) is None
 
 
@@ -288,3 +321,19 @@ def test_puertos_de_norte_a_sur_con_islas_al_final_de_su_region():
     payloads = {l["id"]: {"horas": [], "dias": [], "marino": None} for l in locs}
     orden = [p["nombre"] for p in _puertos_payload(locs, payloads, NOW)["puertos"]]
     assert orden == ["Arica", "Coquimbo", "Valparaíso", "Hanga Roa"]
+
+
+def test_tormenta_o_nieve_sin_precipitacion_no_se_muestran():
+    horas = _horas([0.0, 0.0, 0.0], codigo=95)
+    for h in horas.values():
+        h["nubosidad"] = 50.0
+    snapshot.cielo_por_hora(horas)
+    assert all(h["estado_cielo"] == 2 for h in horas.values())      # un solo modelo con tormenta y 0 mm: nubes
+    con_lluvia = _horas([1.2, 1.2, 1.2], codigo=95)
+    snapshot.cielo_por_hora(con_lluvia)
+    assert all(h["estado_cielo"] == 95 for h in con_lluvia.values())
+    nieve = _horas([0.0, 0.0, 0.0], codigo=73)
+    for h in nieve.values():
+        h["nieve"] = 0.4
+    snapshot.cielo_por_hora(nieve)
+    assert all(h["estado_cielo"] == 73 for h in nieve.values())     # nieve pronosticada: se mantiene

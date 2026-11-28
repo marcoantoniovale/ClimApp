@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 
+import TemaBoton from "./TemaBoton";
+
 export default function Header() {
   return (
     <header className="sticky top-0 z-30 border-b border-climapp-line/60 bg-climapp-bg/85 backdrop-blur-md">
@@ -9,12 +11,13 @@ export default function Header() {
           <Image src="/brand/climapp_icon.svg" alt="" width={28} height={28} priority />
           <span className="text-lg font-semibold tracking-tight">ClimApp</span>
         </Link>
-        <nav aria-label="Principal" className="hidden gap-1 text-sm font-medium text-slate-300 md:flex">
+        <nav aria-label="Principal" className="ml-auto mr-2 hidden gap-1 text-sm font-medium text-slate-300 md:flex">
           <Link href="/" className="rounded-lg px-3 py-2 hover:bg-climapp-card hover:text-white">Inicio</Link>
           <Link href="/pasos" className="rounded-lg px-3 py-2 hover:bg-climapp-card hover:text-white">Pasos fronterizos</Link>
           <Link href="/puertos" className="rounded-lg px-3 py-2 hover:bg-climapp-card hover:text-white">Puertos</Link>
           <Link href="/avisos" className="rounded-lg px-3 py-2 hover:bg-climapp-card hover:text-white">Avisos marítimos</Link>
         </nav>
+        <TemaBoton />
       </div>
     </header>
   );

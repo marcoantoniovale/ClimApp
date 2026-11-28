@@ -1,18 +1,24 @@
 @import "tailwindcss";
 
 /* Paleta de ClimApp (Template/, docs/frontend-template-analisis.md).
-   Interfaz oscura. Colores de marca para acentos y logo; para las marcas de los
-   gráficos se usan los tonos -600, validados contra la superficie de las tarjetas
-   (banda de luminosidad, daltonismo y contraste ≥ 3:1). */
+   Dos temas en la misma escala de colores (slate + turquesa + naranja):
+   - Oscuro (por defecto en el CSS): un tono más oscuro que la primera versión.
+   - Claro: fondos slate-100/blanco y la escala slate invertida para el texto.
+   El tema sigue al sistema; si el usuario elige uno (botón de la cabecera), queda guardado en el dispositivo
+   (localStorage "climapp:tema") y un script en <head> lo aplica antes de pintar (data-theme en <html>).
+   Las marcas de los gráficos usan los tonos -600, validados contra la superficie de las tarjetas. */
 @theme {
-  --color-climapp-bg: #0f172a;      /* slate-900: fondo */
-  --color-climapp-card: #1e293b;    /* slate-800: tarjetas */
-  --color-climapp-line: #334155;    /* slate-700: bordes, ejes */
+  --color-climapp-bg: #0a1020;      /* fondo (más oscuro que slate-900) */
+  --color-climapp-card: #161f33;    /* tarjetas */
+  --color-climapp-line: #2a3649;    /* bordes, ejes */
   --color-climapp-teal: #0ea5e9;    /* acento turquesa (marca) */
   --color-climapp-sun: #f97316;     /* acento naranja (marca) */
   --color-climapp-temp: #ea580c;    /* serie de temperatura */
   --color-climapp-rain: #0284c7;    /* serie de lluvia / oleaje */
   --color-climapp-warn: #fbbf24;    /* avisos (estado, siempre con ícono y texto) */
+  --color-climapp-on: #ffffff;      /* texto sobre botones de acento: no cambia con el tema */
+  --color-climapp-ink: #f8fafc;     /* texto principal */
+  --color-climapp-moon: #e2e8f0;    /* íconos: luna y nieve */
 
   --font-sans: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -21,13 +27,59 @@
   color-scheme: dark;
 }
 
+/* Tema claro: mismas clases, otros valores. "white" y la escala slate se invierten (texto oscuro sobre fondo
+   claro); los acentos bajan un tono para mantener el contraste. Se repite para el sistema en claro (sin
+   elección guardada) y para la elección explícita. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --color-climapp-bg: #eef2f7;
+    --color-climapp-card: #ffffff;
+    --color-climapp-line: #cbd5e1;
+    --color-climapp-teal: #0284c7;
+    --color-climapp-warn: #b45309;
+    --color-climapp-ink: #0f172a;
+    --color-climapp-moon: #64748b;
+    --color-white: #0f172a;
+    --color-slate-100: #0f172a;
+    --color-slate-200: #1e293b;
+    --color-slate-300: #334155;
+    --color-slate-400: #475569;
+    --color-slate-500: #64748b;
+    --color-sky-300: #0369a1;
+    --color-amber-100: #78350f;
+    --color-orange-200: #9a3412;
+    --color-orange-300: #c2410c;
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-climapp-bg: #eef2f7;
+  --color-climapp-card: #ffffff;
+  --color-climapp-line: #cbd5e1;
+  --color-climapp-teal: #0284c7;
+  --color-climapp-warn: #b45309;
+  --color-climapp-ink: #0f172a;
+  --color-climapp-moon: #64748b;
+  --color-white: #0f172a;
+  --color-slate-100: #0f172a;
+  --color-slate-200: #1e293b;
+  --color-slate-300: #334155;
+  --color-slate-400: #475569;
+  --color-slate-500: #64748b;
+  --color-sky-300: #0369a1;
+  --color-amber-100: #78350f;
+  --color-orange-200: #9a3412;
+  --color-orange-300: #c2410c;
+}
+
 html {
   background: var(--color-climapp-bg);
 }
 
 body {
   background: var(--color-climapp-bg);
-  color: #f8fafc;
+  color: var(--color-climapp-ink);
 }
 
 /* Scroll horizontal sin barra visible (pronóstico por horas). */

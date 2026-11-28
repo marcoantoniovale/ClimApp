@@ -20,7 +20,12 @@ const MAX_RESULTS = 8;
 type EstadoUbicacion = { estado: "inactivo" } | { estado: "buscando" } | { estado: "error"; mensaje: string };
 
 /** Buscador de comunas, localidades y barrios (combobox accesible) con opción de usar la ubicación del dispositivo. */
-export default function Search({ autoFocus = false, size = "lg" }: { autoFocus?: boolean; size?: "lg" | "md" }) {
+export default function Search({ autoFocus = false, size = "lg", conUbicacion = true }: {
+  autoFocus?: boolean;
+  size?: "lg" | "md";
+  /** false donde la página ya tiene su propio botón de ubicación (inicio): evita mostrar dos. */
+  conUbicacion?: boolean;
+}) {
   const router = useRouter();
   const listId = useId();
   const [entries, setEntries] = useState<Entry[] | null>(null);
@@ -142,9 +147,9 @@ export default function Search({ autoFocus = false, size = "lg" }: { autoFocus?:
           onBlur={() => setTimeout(() => setOpen(false), 150)}
           onChange={(e) => { load(); setQuery(e.target.value); setActive(0); setOpen(true); }}
           onKeyDown={onKeyDown}
-          className={`w-full rounded-2xl border border-climapp-line bg-climapp-card text-slate-100 placeholder:text-slate-400 focus:border-climapp-teal focus:outline-none focus:ring-2 focus:ring-climapp-teal/40 ${big ? "py-4 pl-12 pr-14 text-lg" : "py-2.5 pl-10 pr-12 text-base"}`}
+          className={`w-full rounded-2xl border border-climapp-line bg-climapp-card text-slate-100 placeholder:text-slate-400 focus:border-climapp-teal focus:outline-none focus:ring-2 focus:ring-climapp-teal/40 ${big ? `py-4 pl-12 text-lg ${conUbicacion ? "pr-14" : "pr-4"}` : `py-2.5 pl-10 text-base ${conUbicacion ? "pr-12" : "pr-3"}`}`}
         />
-        <button
+        {conUbicacion && (<button
           type="button"
           onClick={usarUbicacion}
           disabled={buscando}
@@ -157,7 +162,7 @@ export default function Search({ autoFocus = false, size = "lg" }: { autoFocus?:
             <circle cx="12" cy="12" r="4" />
             <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
           </svg>
-        </button>
+        </button>)}
       </div>
 
       <p aria-live="polite" className="min-h-0 text-sm">

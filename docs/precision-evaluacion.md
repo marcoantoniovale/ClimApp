@@ -239,3 +239,28 @@ Con las funciones del ETL (sesgo aprendido hasta el 19-oct, sin renovar, evaluad
 **Probabilidad** (52.790 horas, 4.203 con ≥ 0,1 mm): la calibración del §10 seguía inflada en el medio (40–50 % → llovió 32 %; 50–60 % → 39 %). Logística nueva con logit(media ICON + ECMWF), fracción de modelos con ≥ 0,1 mm y log(mediana de mm + 0,1), entrenada en una mitad del período y medida en la otra: BSS 0,186 → 0,229 (2–13 → 14–25 oct) y 0,390 → 0,363 en el sentido inverso, donde la calibración anterior estaba dentro de muestra (se ajustó con el frente del 4–6 oct). Confiabilidad con todos los datos: 20–30 % → 25 %, 40–50 % → 41 %, 50–60 % → 55 %, 70–80 % → 70 %, 80–90 % → 81 %. Coeficientes: (−1,981; 0,417; 1,169; 0,383).
 
 **Sin cambios**: τ (persistencia de la anomalía 0,77 a 1 h, 0,42 a 3 h, 0,22 a 6 h; τ automático 3,5 h), mezcla 50/50, interpolación espacial. **No evaluable**: neblina (no se guardan METAR).
+
+## 12. Revisión con noviembre: probabilidad, resumen del día y validación fuera de muestra (2026-11-28)
+
+**Datos**: pluviógrafos DMC (`observations.precipitacion_1h`, 126 estaciones, 3-oct a 27-nov, 142.879 horas) y corridas previas de Open-Meteo de los 5 modelos de lluvia en esas estaciones (plazo 0–24 h y 24–48 h). Herramientas en `etl/scripts/evaluar_lluvia.py` (datos, desde GitHub Actions) y `etl/scripts/evaluacion_lluvia/` (análisis). Octubre es el período de la calibración del §11; noviembre no se había visto.
+
+**Umbral de la hora (`LLUVIA_MM` = 0,5 mm): se mantiene.** En noviembre (plazo 0–24 h): CSI 0,289 con 0,5 mm (sesgo 1,06), 0,297 con 0,4 mm, 0,260 con 0,2 mm (sesgo 2,46). En octubre, 0,346 con 0,5 mm. Igual a 24–48 h.
+
+**Probabilidad horaria: recalibrada.** La calibración del §11 sobrestimaba en los dos meses (50–60 % → llovió 40–42 %; 70–80 % → 55–64 %). Misma logística (logit de la media ICON + ECMWF, fracción de modelos con ≥ 0,1 mm, log de la mediana + 0,1), ajustada de nuevo y probada cruzada: entrenada en octubre y medida en noviembre BSS +0,191 → +0,245; al revés +0,289 → +0,311. Coeficientes con todo el período: (−2,913; 0,387; 1,758; 0,478). El resultado no depende de cómo se empareja la hora medida con la pronosticada (redondeo, piso o techo: BSS 0,253–0,255).
+
+**Probabilidad del día: la fórmula se mantiene.** 1 − (Π(1 − p_hora))^0,5 está bien calibrada por día (5.670 días-estación; BSS +0,46 a +0,56; 80–90 % → llovió 76–86 %), también para lo que queda del día desde las 12:00 (BSS +0,42 a +0,58). Una logística por día apenas mejora (+0,565 vs +0,555) y el máximo horario es peor (+0,31 a +0,43): no se cambia. Que el día supere a cada hora es correcto (la lluvia puede caer en cualquiera de ellas); la web ahora lo explica junto al hora a hora. Se agregan dos ajustes: el día nunca es menor que su hora más probable (pasaba en 0,2 % de los días) y **las horas que se muestran como 0 % (< 0,5 %) no suman al día** (`PROB_HORA_MIN`). Antes, 21 horas de ~1 % daban 10 % en el día y llovió ~1 % de esos días: el usuario veía "10 %" sobre horas de "1 %". Con el ajuste, los días en 0–1 % llovieron 1 % (2.393 días) y el BSS queda igual (+0,509). Recalibrar la fórmula (logística sobre su logit) no mejora (pendiente ≈ 1). En días con la hora más probable en 10–20 % y el día en 40–60 % llovió 62 %: que el día supere bastante a cada hora es correcto. **Lo incoherente era la tarjeta de hoy**, que contaba las horas ya pasadas: la web la rehace con las horas que quedan (`web/src/lib/dia.ts`).
+
+**Ícono del día: ya no es el peor momento.** Antes, el código más severo de las 24 horas (una hora de llovizna de madrugada volvía "lluvia" a un día de sol). Ahora (`snapshot.cielo_del_dia`): tormenta o nieve si aparecen; con lluvia, "lluvia" si llueve ≥ 6 h o ≥ 5 mm y "chubascos" (lluvia a ratos) si no, con la intensidad del total; sin horas de lluvia pero con ≥ 40 % en el día, chubascos débiles; si no, la neblina (≥ 8 h) o la nubosidad media de 8:00 a 20:00.
+
+| Ícono del día (plazo 0–24 h) | Días-estación | Llovió (≥ 0,2 mm) | ≥ 1 mm | Probabilidad media |
+|---|---|---|---|---|
+| Sin horas de lluvia | 4.803 | 12 % | 6 % | 12 % |
+| … de ellos con 40–50 % / ≥ 50 % (ahora chubascos débiles) | 138 / 229 | 58 % / 65 % | 33 % / 41 % | |
+| Chubascos (1–5 h y < 5 mm) | 271 | 66 % | 45 % | 64 % |
+| Lluvia (≥ 6 h o ≥ 5 mm) | 599 | 85 % | 79 % | 93 % |
+
+**Validación diaria fuera de muestra.** La validación diaria (`algoritmo_validacion`) medía el sesgo con los mismos días con que se aprendía (optimista desde que el sesgo usa 24 horas). Ahora (`correccion.validar_fuera_de_muestra`) cada uno de los últimos 7 días completos se corrige con el sesgo aprendido hasta el día anterior, como en producción.
+
+Primera medición con los datos de producción (7 días hasta el 27-nov, 20.438 horas): ICON 1,203 °C → con estación 0,931 °C (fuera de muestra; dentro de muestra daba 0,871) → 1 h después de la medición 0,547 °C (0,536). La cifra anterior era ~0,06 °C optimista; la mejora del algoritmo se mantiene.
+
+**Tormenta y nieve por hora.** El código del cielo de cada hora viene de ICON y ECMWF y, con dos modelos, gana el más severo: 76 de 98 horas con tormenta y 35 de 76 con nieve no tenían precipitación en la mediana (p. ej. Santiago, 1-dic: "Tormenta" con 9 % y 0 mm). Ahora (`snapshot.cielo_por_hora`) la tormenta y la nieve se muestran solo con ≥ 0,1 mm en la mediana (o nieve pronosticada); si no, manda la nubosidad.

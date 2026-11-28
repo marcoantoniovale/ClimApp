@@ -264,11 +264,8 @@ def _mae(errores: list[float]) -> float | None:
     return round(sum(map(abs, errores)) / len(errores), 3) if errores else None
 
 
-def validar(estaciones: list[dict], residuos: dict[str, dict[datetime, float]], tau: float) -> dict:
-    """Error medio (°C) prediciendo cada estación: con ICON solo, sin la estación (como una comuna sin
-    medición, solo con sus vecinas) y con la estación. "1 h" = ajuste del momento una hora después.
-    estaciones: [{id, nombre, lat, lon, altura, costera, sesgos: {franja: sesgo}}];
-    residuos: {estación: {hora: ICON − medido}} (solo qc ok)."""
+def _errores(estaciones: list[dict], residuos: dict[str, dict[datetime, float]], tau: float) -> tuple[list, ...]:
+    """Errores (ICON, sin estación, sin estación 1 h, con estación, con estación 1 h) de validar."""
     por_id = {e["id"]: e for e in estaciones}
     decae = math.exp(-1 / tau)
     anomalia = {sid: {t: por_id[sid]["sesgos"].get(franja(t), 0.0) - r for t, r in serie.items()}
@@ -298,6 +295,41 @@ def validar(estaciones: list[dict], residuos: dict[str, dict[datetime, float]], 
                                 excluir=e["id"])
                 if av:
                     sin_1h.append(r - (sv - av["valor"] * decae))
+    return icon, sin_sesgo, sin_1h, con_sesgo, con_1h
+
+
+def _metricas(errores: tuple[list, ...], tau: float) -> dict:
+    icon, sin_sesgo, sin_1h, con_sesgo, con_1h = errores
     return {"horas": len(icon), "tau_h": tau, "icon": _mae(icon),
             "sin_estacion": {"sesgo": _mae(sin_sesgo), "ahora_1h": _mae(sin_1h), "horas_1h": len(sin_1h)},
             "con_estacion": {"sesgo": _mae(con_sesgo), "ahora_1h": _mae(con_1h), "horas_1h": len(con_1h)}}
+
+
+def validar(estaciones: list[dict], residuos: dict[str, dict[datetime, float]], tau: float) -> dict:
+    """Error medio (°C) prediciendo cada estación: con ICON solo, sin la estación (como una comuna sin
+    medición, solo con sus vecinas) y con la estación. "1 h" = ajuste del momento una hora después.
+    estaciones: [{id, nombre, lat, lon, altura, costera, sesgos: {franja: sesgo}}];
+    residuos: {estación: {hora: ICON − medido}} (solo qc ok).
+    Los sesgos se usan tal como vienen: si se aprendieron con estos mismos residuos, el resultado es
+    "dentro de muestra" (optimista). Para medir el algoritmo, validar_fuera_de_muestra."""
+    return _metricas(_errores(estaciones, residuos, tau), tau)
+
+
+def validar_fuera_de_muestra(estaciones: list[dict], residuos: dict[str, list[tuple[datetime, float]]],
+                             desde: datetime, hasta: datetime, tau: float) -> dict:
+    """Como validar, pero sin ver el día evaluado: para cada día de Chile entre desde y hasta, el sesgo de
+    cada estación se aprende con sesgos() usando solo los errores anteriores a ese día, y se mide en ese día.
+    Así se usa el algoritmo en producción (el sesgo de hoy viene de los días pasados).
+    estaciones: [{id, lat, lon, altura, costera}]; residuos: {estación: [(hora, ICON − medido)]} (qc ok)."""
+    acumulado: tuple[list, ...] = ([], [], [], [], [])
+    dia = desde.astimezone(CHILE).replace(hour=0, minute=0, second=0, microsecond=0)
+    while dia < hasta:
+        fin = dia + timedelta(days=1)   # suma en hora local: la siguiente medianoche, también con cambio de hora
+        aprendidos = {sid: {f: v["sesgo"] for f, v in sesgos([x for x in serie if x[0] < dia], dia).items()}
+                      for sid, serie in residuos.items()}
+        del_dia = {e["id"]: e | {"sesgos": aprendidos[e["id"]]} for e in estaciones if aprendidos.get(e["id"])}
+        evaluar = {sid: {t: r for t, r in residuos[sid] if dia <= t < fin} for sid in del_dia}
+        for total, parte in zip(acumulado, _errores(list(del_dia.values()), evaluar, tau)):
+            total.extend(parte)
+        dia = fin
+    return _metricas(acumulado, tau) | {"muestra": "fuera"}

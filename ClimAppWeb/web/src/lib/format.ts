@@ -41,11 +41,12 @@ export const grados = (v: number | null | undefined) => (v == null ? "–" : `${
 // ---------------------------------------------------------------------------
 // Estado del cielo (códigos WMO de Open-Meteo)
 
-export type Cielo = "despejado" | "parcial" | "nublado" | "niebla" | "llovizna" | "lluvia" | "nieve" | "tormenta";
+export type Cielo = "despejado" | "pocas_nubes" | "parcial" | "nublado" | "niebla" | "llovizna" | "lluvia" | "chubascos"
+  | "nieve" | "tormenta";
 
 const WMO: Record<number, [string, Cielo]> = {
   0: ["Despejado", "despejado"],
-  1: ["Mayormente despejado", "despejado"],
+  1: ["Mayormente despejado", "pocas_nubes"],
   2: ["Parcialmente nublado", "parcial"],
   3: ["Nublado", "nublado"],
   45: ["Neblina", "niebla"],   // ETL: humedad ≥ 93 % sin lluvia (incluye niebla y neblina, §10)
@@ -64,15 +65,24 @@ const WMO: Record<number, [string, Cielo]> = {
   73: ["Nieve", "nieve"],
   75: ["Nieve intensa", "nieve"],
   77: ["Granos de nieve", "nieve"],
-  80: ["Chubascos débiles", "lluvia"],
-  81: ["Chubascos", "lluvia"],
-  82: ["Chubascos fuertes", "lluvia"],
+  80: ["Chubascos débiles", "chubascos"],   // resumen del día: lluvia solo a ratos (ETL, cielo_del_dia)
+  81: ["Chubascos", "chubascos"],
+  82: ["Chubascos fuertes", "chubascos"],
   85: ["Chubascos de nieve", "nieve"],
   86: ["Chubascos de nieve fuertes", "nieve"],
   95: ["Tormenta", "tormenta"],
   96: ["Tormenta con granizo", "tormenta"],
   99: ["Tormenta con granizo fuerte", "tormenta"],
 };
+
+/** Intensidad de la precipitación del código: 1 débil, 2 moderada, 3 fuerte (0 si no precipita). */
+export function intensidad(code: number | null | undefined): 0 | 1 | 2 | 3 {
+  if (code == null) return 0;
+  if ([51, 56, 61, 66, 71, 80, 85].includes(code)) return 1;
+  if ([53, 63, 73, 77, 81].includes(code)) return 2;
+  if ([55, 57, 65, 67, 75, 82, 86].includes(code)) return 3;
+  return 0;
+}
 
 export function cielo(code: number | null | undefined): { texto: string; tipo: Cielo } {
   const entry = code == null ? undefined : WMO[code];
