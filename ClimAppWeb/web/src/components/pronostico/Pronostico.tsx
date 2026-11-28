@@ -6,6 +6,7 @@ import { useId, useState, useSyncExternalStore } from "react";
 import { desdeAhora, type Hora, type PronosticoConAvisos } from "@/lib/data";
 import { diaLargo, duracion, fechaLocal, grados, hora, oracion } from "@/lib/format";
 import { ajustarDias, ajustarHoras, minutoActual, minutoServidor, suscribirMinuto } from "@/lib/ahora";
+import { horaMasProbable, restoDeHoy } from "@/lib/dia";
 import { salidaPuesta } from "@/lib/sol";
 
 import MarineForecast from "../weather/MarineForecast";
@@ -31,12 +32,15 @@ export default function Pronostico({ p: recibido, etiqueta }: { p: PronosticoCon
   // Algoritmo ClimApp: horas, máximas y mínimas parten de las mediciones del momento (lib/ahora.ts).
   const base = [...(p.horasPrevias ?? []), ...p.horas];
   const horas = minuto != null ? ajustarHoras(p.horas, p.ancla, minuto) : p.horas;
-  const dias = (minuto != null ? ajustarDias(p.dias, p.horas, p.ancla, minuto, fechaLocal) : p.dias).slice(0, 7);
+  // Hoy: lluvia, probabilidad y cielo de lo que queda del día (lib/dia.ts), coherentes con el hora a hora.
+  const dias = restoDeHoy((minuto != null ? ajustarDias(p.dias, p.horas, p.ancla, minuto, fechaLocal) : p.dias).slice(0, 7), p.horas);
   const elegido = dias[dia];
   const horasDelDia = elegido ? horas.filter((h) => fechaLocal(h.hora) === elegido.fecha) : [];
   const sol = elegido ? salidaPuesta(new Date(`${elegido.fecha}T12:00:00-03:00`), p.ubicacion.lat, p.ubicacion.lon) : null;
   const ahora = p.horas[0];
   const hoy = dias.find((d) => ahora && d.fecha === fechaLocal(ahora.hora)) ?? dias[0];
+  const esHoy = elegido != null && elegido === hoy && ahora != null && elegido.fecha === fechaLocal(ahora.hora);
+  const masProbable = horaMasProbable(horasDelDia);
 
   const puerto = p.ubicacion.tipo === "puerto";
   return (
@@ -65,6 +69,14 @@ export default function Pronostico({ p: recibido, etiqueta }: { p: PronosticoCon
                 <span>☀ Salida {hora(sol.salida.toISOString())}</span>
                 <span>Puesta {hora(sol.puesta.toISOString())}</span>
                 <span>{duracion(sol.duracionMin)} de luz</span>
+              </p>
+            )}
+            {elegido.precip_prob != null && elegido.precip_prob >= 10 && masProbable?.precip_prob != null && (
+              <p className="mb-3 text-xs text-slate-400">
+                Lluvia {esHoy ? "en lo que queda del día" : "en el día"}:{" "}
+                <strong className="text-sky-300">{elegido.precip_prob} %</strong> de que llueva en algún momento · la hora más
+                probable es a las {hora(masProbable.hora)} ({masProbable.precip_prob} %).
+                {elegido.precip_prob > masProbable.precip_prob + 5 && " Cada hora por sí sola tiene menos probabilidad que el día completo."}
               </p>
             )}
             <p className="mb-1 grid grid-cols-[3.25rem_2.25rem_3rem_1fr_auto] gap-2 text-[11px] uppercase tracking-wide text-slate-500">

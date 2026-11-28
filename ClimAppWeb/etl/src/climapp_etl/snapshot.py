@@ -89,9 +89,9 @@ def a_hora_de_inicio(rows) -> list:
 
 # Probabilidad de lluvia calibrada: logística sobre la probabilidad media de ICON + ECMWF (logit), la fracción
 # de modelos con ≥ 0,1 mm y, con 5 modelos, log(mediana de mm + 0,1). Con 5 modelos, recalibrada el
-# 2026-10-26 con 52.790 horas de 127 pluviógrafos DMC (§11); con 3, la del 2026-10-06 (§10).
-# Coeficientes (a, b, c[, d]) según los modelos con lluvia en la hora.
-PROB_CALIBRACION = {5: (-1.981, 0.417, 1.169, 0.383), 3: (-1.935, 0.536, 1.145)}
+# 2026-11-28 con 142.765 horas de 127 pluviógrafos DMC (3-oct a 27-nov, §12; la del 26-oct sobrestimaba:
+# 50–60 % → llovió 40 %); con 3, la del 2026-10-06 (§10). Coeficientes (a, b, c[, d]).
+PROB_CALIBRACION = {5: (-2.913, 0.387, 1.758, 0.478), 3: (-1.935, 0.536, 1.145)}
 PROB_DIA_EXPONENTE = 0.5   # día: 1 − (Π(1 − p_hora))^0,5 (las horas de un mismo día no son independientes)
 
 
@@ -109,11 +109,14 @@ def probabilidad_calibrada(prob_media: float | None, mm_modelos: list[float]) ->
 
 
 def probabilidad_del_dia(probs: list[float]) -> float | None:
-    """Probabilidad (%) de que llueva en algún momento del día, desde las probabilidades calibradas por hora."""
+    """Probabilidad (%) de que llueva en algún momento del día (o de lo que queda de él), desde las
+    probabilidades calibradas por hora. Bien calibrada por día (§12: cuando dice 80–90 %, llovió 76–86 %
+    de los días). Nunca menor que la hora más probable. La web repite el cálculo con las horas que quedan
+    de hoy (web/src/lib/dia.ts)."""
     probs = [p for p in probs if p is not None]
     if not probs:
         return None
-    return 100 * (1 - math.prod(1 - p / 100 for p in probs) ** PROB_DIA_EXPONENTE)
+    return max(100 * (1 - math.prod(1 - p / 100 for p in probs) ** PROB_DIA_EXPONENTE), max(probs))
 
 
 LLUVIA_MM = 0.5          # mediana de modelos para que una hora "llueva" (§11; antes 0,2: el doble de horas)
@@ -200,6 +203,7 @@ def proxima_lluvia(rows, hours: dict[datetime, dict], desde: datetime) -> dict |
 NEBLINA_HORAS_DIA = 8    # horas de neblina para que el resumen del día diga "Neblina"
 LLUVIA_DIA_HORAS = 6     # con menos horas de lluvia y poca lluvia, el día es de chubascos ("lluvia a ratos")
 LLUVIA_DIA_MM = 5.0
+CHUBASCOS_PROB = 40      # sin horas de lluvia pero con ≥ 40 % en el día: chubascos débiles (llovió 58–65 %, §12)
 HORAS_DE_LUZ = range(8, 20)   # el cielo de un día seco: nubosidad media de 8:00 a 19:59 (hora de Chile)
 _NIEVE = {71, 73, 75, 77, 85, 86}
 _TORMENTA = {95, 96, 99}
@@ -209,7 +213,8 @@ def _intensidad_dia(mm: float) -> int:
     return 0 if mm < 2 else 1 if mm < 10 else 2
 
 
-def cielo_del_dia(horas: list[tuple[datetime, dict]], lluvia_mm: float | None = None) -> int | None:
+def cielo_del_dia(horas: list[tuple[datetime, dict]], lluvia_mm: float | None = None,
+                  prob_dia: float | None = None) -> int | None:
     """Ícono y texto del resumen diario, a partir de las horas de consenso (cielo_por_hora) del día.
     Antes era el código más severo del día: una hora de llovizna de madrugada volvía "lluvia" a un día de sol.
     - Tormenta o nieve, si aparecen.
@@ -217,7 +222,9 @@ def cielo_del_dia(horas: list[tuple[datetime, dict]], lluvia_mm: float | None = 
       ≥ LLUVIA_DIA_MM mm; si no, "chubascos" (lluvia a ratos). Intensidad por el total del día (lluvia_mm,
       mediana de los totales de cada modelo): < 2 mm débil, < 10 mm moderada, ≥ 10 mm fuerte. Solo llovizna:
       llovizna (con pocas horas, también chubascos: es lluvia a ratos).
-    - Día seco: neblina si dura NEBLINA_HORAS_DIA horas; si no, la nubosidad media de las horas de luz."""
+    - Sin horas de lluvia pero con prob_dia ≥ CHUBASCOS_PROB: chubascos débiles (el ícono no contradice el %).
+    - Día seco: neblina si dura NEBLINA_HORAS_DIA horas; si no, la nubosidad media de las horas de luz.
+    La web aplica la misma regla a las horas que quedan de hoy (web/src/lib/dia.ts)."""
     codes = [h["estado_cielo"] for _, h in horas if h["estado_cielo"] is not None]
     if not codes:
         return None
@@ -235,6 +242,8 @@ def cielo_del_dia(horas: list[tuple[datetime, dict]], lluvia_mm: float | None = 
         if all(51 <= c <= 57 for c in lluvias):
             return (57 if i else 56) if helada else (51, 53, 55)[i]
         return (66, 67, 67)[i] if helada else (61, 63, 65)[i]
+    if prob_dia is not None and prob_dia >= CHUBASCOS_PROB:
+        return 80
     if sum(c in (45, 48) for c in codes) >= NEBLINA_HORAS_DIA:
         return 45
     luz = [h for t, h in horas if t.astimezone(CHILE).hour in HORAS_DE_LUZ] or [h for _, h in horas]
@@ -311,14 +320,15 @@ def daily(rows, start_day, days: int) -> list[dict]:
         if not hs:
             continue
         lluvia_dia = _lluvia_horaria(rain)   # mediana de los totales de cada modelo
+        prob_dia = probabilidad_del_dia([h["precip_prob"] for h in hs])
         result.append({
             "fecha": day.isoformat(),
             "temperatura_max": _r(_avg(tmax)),
             "temperatura_min": _r(_avg(tmin)),
             "rango_max": [_r(min(tmax)), _r(max(tmax))] if tmax else None,
             "rango_min": [_r(min(tmin)), _r(max(tmin))] if tmin else None,
-            "estado_cielo": cielo_del_dia(horas_del_dia[day], lluvia_dia),
-            "precip_prob": _r(probabilidad_del_dia([h["precip_prob"] for h in hs]), 0),
+            "estado_cielo": cielo_del_dia(horas_del_dia[day], lluvia_dia, prob_dia),
+            "precip_prob": _r(prob_dia, 0),
             "precipitacion": _r(lluvia_dia),
             "viento_max": _kmh(max((h["viento_vel"] for h in hs if h["viento_vel"] is not None), default=None)),
             "rafaga_max": _kmh(max((h["viento_rafaga"] for h in hs if h["viento_rafaga"] is not None), default=None)),

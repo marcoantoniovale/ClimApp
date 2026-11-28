@@ -1,16 +1,17 @@
-# TEMPORAL: datos para evaluar la lluvia (scripts/evaluar_lluvia.py). Solo lee la base; deja los datos en la
-# rama eval/lluvia-datos para analizarlos fuera de GitHub. Se elimina al terminar la evaluación.
+# TEMPORAL: prueba del precálculo y de la validación con el código de esta rama y los datos reales, SIN
+# escribir en producción (transacción que se deshace, sin credenciales de Upstash). Deja los JSON en la rama
+# eval/lluvia-datos para revisarlos en la web local. Se elimina antes de fusionar.
 name: Evaluación lluvia (temporal)
 on:
   push:
     branches: [ccr-4fc20060-hdky4r]
-    paths: [.github/workflows/evaluacion-lluvia.yml, ClimAppWeb/etl/scripts/evaluar_lluvia.py]
+    paths: [.github/workflows/evaluacion-lluvia.yml]
 permissions:
   contents: write
 jobs:
-  datos:
+  prueba:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: ClimAppWeb/etl
@@ -23,14 +24,36 @@ jobs:
           cache-dependency-path: ClimAppWeb/etl/pyproject.toml
       - name: Instalar ETL
         run: pip install -e .
-      - name: Descargar datos
+      - name: Precálculo y validación en seco
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: python scripts/evaluar_lluvia.py --desde 2026-10-03 --hasta 2026-11-27 --salida "$RUNNER_TEMP/eval"
+          CLIMAPP_RESPALDO_DIR: ${{ runner.temp }}/prueba
+        run: |
+          python - <<'EOF'
+          import logging, collections
+          from datetime import datetime, timezone
+          logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+          from climapp_etl import db, jobs, correccion
+          conn = db.connect()
+          with conn.transaction(force_rollback=True):
+              jobs.snapshots(conn)          # escribe los JSON en CLIMAPP_RESPALDO_DIR; la base se deshace
+              now = datetime.now(timezone.utc)
+              residuos = collections.defaultdict(list)
+              for sid, t, r in conn.execute("""select station_id, hora, icon - medido from station_residuals
+                      where qc = 'ok' and hora > now() - make_interval(days => %s)""",
+                      (correccion.VENTANA_DIAS + jobs.VALIDACION_DIAS,)):
+                  residuos[sid].append((t, r))
+              fuera = jobs._validar(conn, residuos, now)
+              est = jobs._estaciones_con_sesgo(conn)
+              desde = now - __import__("datetime").timedelta(days=7)
+              dentro = correccion.validar(est, {s: {t: r for t, r in v if t >= desde} for s, v in residuos.items()}, fuera["tau_h"])
+              print("VALIDACION fuera de muestra:", {k: fuera[k] for k in ("horas", "icon", "sin_estacion", "con_estacion", "tau_h")})
+              print("VALIDACION dentro de muestra (como antes):", {k: dentro[k] for k in ("horas", "icon", "sin_estacion", "con_estacion")})
+          EOF
       - name: Publicar en la rama eval/lluvia-datos
         run: |
-          cd "$RUNNER_TEMP/eval"
+          cd "$RUNNER_TEMP/prueba"
           git init -q -b eval/lluvia-datos
           git add .
-          git -c user.name="climapp-bot" -c user.email="climapp-bot@users.noreply.github.com" commit -qm "Datos de evaluación de lluvia"
+          git -c user.name="climapp-bot" -c user.email="climapp-bot@users.noreply.github.com" commit -qm "Prueba del precálculo"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" eval/lluvia-datos

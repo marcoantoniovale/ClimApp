@@ -53,7 +53,8 @@ def test_dias_en_hora_de_chile_con_rango_entre_modelos():
     assert dias[0]["fecha"] == "2026-10-01"
     d1 = dias[1]                                   # primer día completo
     assert d1["rango_max"][0] < d1["temperatura_max"] < d1["rango_max"][1]
-    assert d1["estado_cielo"] == 1
+    assert d1["estado_cielo"] == 80       # solo ICON llueve todo el día: sin horas de lluvia de consenso, pero
+    assert d1["precip_prob"] >= 40         # ≥ 40 % en el día → chubascos débiles (§12)
     assert d1["precipitacion"] == 0      # solo ICON llueve: la mediana de los 3 totales es 0 (§10)
     assert d1["viento_max"] == 18
 
@@ -267,16 +268,20 @@ def test_cielo_del_dia_no_es_el_peor_momento():
     assert snapshot.cielo_del_dia(_dia([3] * 8 + [0] * 12 + [3] * 4, nubes)) == 0
     assert snapshot.cielo_del_dia(_dia([2] * 24, [50] * 24)) == 2
     assert snapshot.cielo_del_dia(_dia([1] * 24, [25] * 24)) == 1
+    # sin horas de lluvia pero con ≥ 40 % en el día: chubascos débiles (el ícono no contradice el %)
+    assert snapshot.cielo_del_dia(_dia([1] * 24, [20] * 24), 0.0, 45) == 80
+    assert snapshot.cielo_del_dia(_dia([1] * 24, [20] * 24), 0.0, 35) == 1
     # tormenta y nieve mandan
     assert snapshot.cielo_del_dia(_dia([95] + [61] * 10 + [3] * 13), 8.0) == 95
     assert snapshot.cielo_del_dia(_dia([73] * 3 + [3] * 21)) == 73
 
 
 def test_probabilidad_calibrada():
-    # Media ICON + ECMWF de 90 %: todos los modelos con 0,5 mm ~48 %, con 3 mm ~63 %; si casi ninguno llueve, ~15 %.
-    assert 45 < snapshot.probabilidad_calibrada(90, [0.5] * 5) < 52
-    assert 60 < snapshot.probabilidad_calibrada(90, [3.0] * 5) < 66
-    assert 10 < snapshot.probabilidad_calibrada(90, [0.5, 0, 0, 0, 0]) < 20
+    # Media ICON + ECMWF de 90 % (calibración del 2026-11-28, §12): todos los modelos con 0,5 mm ~37 %, con
+    # 3 mm ~56 %; si casi ninguno llueve, ~6 %.
+    assert 33 < snapshot.probabilidad_calibrada(90, [0.5] * 5) < 40
+    assert 52 < snapshot.probabilidad_calibrada(90, [3.0] * 5) < 60
+    assert 3 < snapshot.probabilidad_calibrada(90, [0.5, 0, 0, 0, 0]) < 9
     assert snapshot.probabilidad_calibrada(10, [0] * 5) < 5
     sube = [snapshot.probabilidad_calibrada(p, [0.3, 0.3, 0.0, 0.0, 0.0]) for p in (10, 30, 50, 70, 90)]
     assert sube == sorted(sube)                                       # monótona en la probabilidad de los modelos
@@ -287,6 +292,7 @@ def test_probabilidad_calibrada():
 def test_probabilidad_del_dia():
     assert snapshot.probabilidad_del_dia([50, 50, 50, 50]) == pytest.approx(100 * (1 - (0.5 ** 4) ** 0.5))   # 75 %
     assert snapshot.probabilidad_del_dia([5] * 24) > max([5] * 24)    # varias horas suman
+    assert snapshot.probabilidad_del_dia([80] + [0] * 23) == 80        # nunca menos que la hora más probable
     assert snapshot.probabilidad_del_dia([None, None]) is None
 
 

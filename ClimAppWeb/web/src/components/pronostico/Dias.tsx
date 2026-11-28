@@ -57,7 +57,7 @@ export default function Dias({
             <span className={`mt-1 text-[11px] sm:text-xs ${d.precip_prob && d.precip_prob >= 30 ? "text-sky-300" : "text-slate-400"}`}>
               {d.precip_prob ?? 0}%
             </span>
-            {d.precipitacion ? <span className="hidden text-xs text-sky-300 sm:block">{d.precipitacion} mm</span> : null}
+            {d.precipitacion ? <span className="hidden text-xs text-sky-300 sm:block">{d.precipitacion.toLocaleString("es-CL")} mm</span> : null}
             <span className="mt-0.5 hidden items-center gap-1 text-xs text-slate-400 sm:flex">
               <Flecha desde={d.viento_dir} size={12} />
               {viento.valor(d.viento_max)} {cardinal(d.viento_dir)}
