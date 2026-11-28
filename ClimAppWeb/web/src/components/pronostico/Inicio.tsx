@@ -72,7 +72,7 @@ export default function Inicio() {
     return (
       <div className="space-y-4">
         <div className="flex gap-2">
-          <div className="flex-1"><Search size="md" /></div>
+          <div className="flex-1"><Search size="md" conUbicacion={false} /></div>
           <button type="button" onClick={ubicar}
             className="flex shrink-0 items-center gap-2 rounded-2xl border border-climapp-line bg-climapp-card px-3 text-sm font-medium text-climapp-teal hover:border-climapp-teal"
             aria-label="Actualizar con mi ubicación">
@@ -97,7 +97,7 @@ export default function Inicio() {
           </p>
         ) : (
           <button type="button" onClick={ubicar}
-            className="mt-6 inline-flex items-center gap-2 rounded-2xl bg-sky-700 px-6 py-3 text-base font-semibold text-white hover:bg-sky-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-climapp-teal">
+            className="mt-6 inline-flex items-center gap-2 rounded-2xl bg-sky-700 px-6 py-3 text-base font-semibold text-climapp-on hover:bg-sky-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-climapp-teal">
             <IconoUbicacion /> Ver el tiempo donde estoy
           </button>
         )}
@@ -105,7 +105,7 @@ export default function Inicio() {
       </div>
       <div className="text-left">
         <p className="mb-2 text-sm text-slate-400">O busca una comuna:</p>
-        <Search />
+        <Search conUbicacion={false} />
       </div>
     </section>
   );

@@ -13,6 +13,7 @@ test("probabilidad del día: une las horas y nunca baja de la mayor", () => {
   assert.equal(probabilidadDelDia([50, 50, 50, 50]), 75);
   assert.equal(probabilidadDelDia([80, 0, 0]), 80);
   assert.equal(probabilidadDelDia([null, undefined]), null);
+  assert.equal(probabilidadDelDia(Array(21).fill(0)), 0);                              // horas en 0 %: día en 0 %
 });
 
 test("cielo del día igual que el ETL", () => {

@@ -10,7 +10,7 @@ const CLOUD = "var(--color-climapp-teal)";
 const GREY = "#94a3b8";
 const DARK = "#64748b";
 const DROP = "#38bdf8";
-const MOON = "#e2e8f0";
+const MOON = "var(--color-climapp-moon)";   // más oscura en el tema claro
 
 function Cloud({ color = CLOUD, x = 0, y = 0, scale = 1 }: { color?: string; x?: number; y?: number; scale?: number }) {
   return (
@@ -136,7 +136,7 @@ export default function WeatherIcon({
       content = (
         <>
           <Cloud color={GREY} y={-8} />
-          <g fill="#f8fafc">
+          <g fill="var(--color-climapp-moon)">
             <circle cx="22" cy="52" r="3" />
             <circle cx="33" cy="56" r="3" />
             <circle cx="44" cy="52" r="3" />

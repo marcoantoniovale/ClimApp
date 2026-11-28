@@ -93,6 +93,8 @@ def a_hora_de_inicio(rows) -> list:
 # 50–60 % → llovió 40 %); con 3, la del 2026-10-06 (§10). Coeficientes (a, b, c[, d]).
 PROB_CALIBRACION = {5: (-2.913, 0.387, 1.758, 0.478), 3: (-1.935, 0.536, 1.145)}
 PROB_DIA_EXPONENTE = 0.5   # día: 1 − (Π(1 − p_hora))^0,5 (las horas de un mismo día no son independientes)
+PROB_HORA_MIN = 0.5        # las horas que se muestran como "0 %" no suman al día (§12: sumar 21 horas de ~1 %
+                           # daba 10 % en días en que llovió ~1 %)
 
 
 def probabilidad_calibrada(prob_media: float | None, mm_modelos: list[float]) -> float | None:
@@ -111,12 +113,14 @@ def probabilidad_calibrada(prob_media: float | None, mm_modelos: list[float]) ->
 def probabilidad_del_dia(probs: list[float]) -> float | None:
     """Probabilidad (%) de que llueva en algún momento del día (o de lo que queda de él), desde las
     probabilidades calibradas por hora. Bien calibrada por día (§12: cuando dice 80–90 %, llovió 76–86 %
-    de los días). Nunca menor que la hora más probable. La web repite el cálculo con las horas que quedan
+    de los días). Nunca menor que la hora más probable; las horas bajo PROB_HORA_MIN (se muestran como 0 %)
+    no suman. La web repite el cálculo con las horas que quedan
     de hoy (web/src/lib/dia.ts)."""
     probs = [p for p in probs if p is not None]
     if not probs:
         return None
-    return max(100 * (1 - math.prod(1 - p / 100 for p in probs) ** PROB_DIA_EXPONENTE), max(probs))
+    cuentan = [p for p in probs if p >= PROB_HORA_MIN]
+    return max(100 * (1 - math.prod(1 - p / 100 for p in cuentan) ** PROB_DIA_EXPONENTE), max(probs))
 
 
 LLUVIA_MM = 0.5          # mediana de modelos para que una hora "llueva" (§11; antes 0,2: el doble de horas)

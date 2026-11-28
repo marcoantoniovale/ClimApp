@@ -24,14 +24,25 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0f172a",
-  colorScheme: "dark",
+  // Sigue al sistema; si el usuario eligió un tema, TemaBoton ajusta estas etiquetas.
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#eef2f7" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a1020" },
+  ],
+  colorScheme: "dark light",
 };
+
+// Tema elegido en este dispositivo (TemaBoton): se aplica antes de pintar, sin parpadeo
+// (node_modules/next/dist/docs/01-app/02-guides/preventing-flash-before-hydration.md).
+const SCRIPT_TEMA = `(function(){try{var t=localStorage.getItem("climapp:tema");if(t==="claro"||t==="oscuro")document.documentElement.setAttribute("data-theme",t==="claro"?"light":"dark")}catch(e){}})()`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es-CL" className={`${geistSans.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col font-sans selection:bg-climapp-teal selection:text-white">
+    <html lang="es-CL" className={`${geistSans.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
+      </head>
+      <body className="flex min-h-full flex-col font-sans selection:bg-climapp-teal selection:text-climapp-on">
         <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-climapp-card focus:px-4 focus:py-2">
           Saltar al contenido
         </a>

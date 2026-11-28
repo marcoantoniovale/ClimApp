@@ -293,6 +293,7 @@ def test_probabilidad_del_dia():
     assert snapshot.probabilidad_del_dia([50, 50, 50, 50]) == pytest.approx(100 * (1 - (0.5 ** 4) ** 0.5))   # 75 %
     assert snapshot.probabilidad_del_dia([5] * 24) > max([5] * 24)    # varias horas suman
     assert snapshot.probabilidad_del_dia([80] + [0] * 23) == 80        # nunca menos que la hora más probable
+    assert snapshot.probabilidad_del_dia([0.3] * 21) == pytest.approx(0.3)   # horas en "0 %": el día no suma 10 %
     assert snapshot.probabilidad_del_dia([None, None]) is None
 
 

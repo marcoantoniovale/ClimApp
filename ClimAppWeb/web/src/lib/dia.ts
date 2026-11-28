@@ -4,6 +4,7 @@
 // Sin dependencias, para probarlo con node --test.
 
 export const PROB_DIA_EXPONENTE = 0.5;   // las horas de un mismo día no son independientes
+export const PROB_HORA_MIN = 0.5;        // las horas que se muestran como "0 %" no suman al día
 export const LLUVIA_DIA_HORAS = 6;
 export const LLUVIA_DIA_MM = 5;
 export const CHUBASCOS_PROB = 40;
@@ -23,11 +24,12 @@ type DiaLluvia = { fecha: string; estado_cielo: number | null; precip_prob: numb
 const horaChile = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Santiago", hour: "2-digit", hour12: false });
 const fechaChile = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" });
 
-/** Probabilidad (%) de lluvia en algún momento, desde las probabilidades por hora; nunca menor que la mayor. */
+/** Probabilidad (%) de lluvia en algún momento, desde las probabilidades por hora; nunca menor que la mayor.
+ * Las horas que se muestran como 0 % no suman (21 horas de ~1 % daban 10 % en días en que llovió ~1 %). */
 export function probabilidadDelDia(probs: (number | null | undefined)[]): number | null {
   const ps = probs.filter((p): p is number => p != null);
   if (ps.length === 0) return null;
-  const union = 100 * (1 - ps.reduce((acc, p) => acc * (1 - p / 100), 1) ** PROB_DIA_EXPONENTE);
+  const union = 100 * (1 - ps.filter((p) => p >= PROB_HORA_MIN).reduce((acc, p) => acc * (1 - p / 100), 1) ** PROB_DIA_EXPONENTE);
   return Math.max(union, ...ps);
 }
 
