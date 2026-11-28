@@ -1,11 +1,12 @@
 """Datos para evaluar la neblina del algoritmo ClimApp contra la visibilidad de los aeropuertos (METAR).
 
-Uso (necesita red hacia aviationweather.gov y Open-Meteo; en la práctica desde GitHub Actions):
-    python scripts/evaluar_neblina.py --salida /tmp/eval
+Uso (necesita red hacia el archivo de METAR de Iowa State y Open-Meteo; en la práctica desde GitHub Actions):
+    python scripts/evaluar_neblina.py --desde 2026-08-01 --hasta 2026-11-27 --salida /tmp/eval
 
 Escribe en --salida:
 - metar.csv.gz: icao, lat, lon, hora (UTC, redondeada), visibilidad_m, tiempo (wxString), temp, rocio, viento_kt.
-  Últimos 15 días (lo que entrega la API de aviationweather.gov).
+  Archivo de METAR de Iowa State (IEM, mesonet.agron.iastate.edu): meses de historia por aeropuerto
+  (la API de aviationweather.gov corta en ~400 reportes).
 - modelos.csv.gz: icao, hora (UTC, rótulo de Open-Meteo) y, de la corrida más reciente (plazo 0–24 h): humedad,
   punto de rocío, temperatura, nubes bajas, viento y lluvia de ICON y ECMWF; visibilidad y lluvia de GFS.
 No usa la base de datos ni escribe en producción. Análisis: scripts/evaluacion_lluvia/neblina.py.
@@ -18,14 +19,14 @@ import csv
 import gzip
 import sys
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from climapp_etl import http  # noqa: E402
 
-METAR_URL = "https://aviationweather.gov/api/data/metar"
+IEM_URL = "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py"
 PREVIAS_URL = "https://previous-runs-api.open-meteo.com/v1/forecast"
 # Aeropuertos con METAR de norte a sur (costa e interior).
 AEROPUERTOS = ["SCAR", "SCDA", "SCFA", "SCCF", "SCAT", "SCHA", "SCSE", "SCVM", "SCEL", "SCRG", "SCCH", "SCIE", "SCQP",
@@ -44,27 +45,52 @@ def visibilidad_m(v) -> float | None:
     s = str(v).strip()
     if s.endswith("+"):
         return float(s[:-1]) * MILLA_M          # "10+" o "6+": al menos eso
-    return float(s) * MILLA_M
+    try:
+        return float(s) * MILLA_M               # IEM y aviationweather: millas terrestres
+    except ValueError:
+        return None
 
 
-def metar():
-    datos = http.get_json(METAR_URL, {"ids": ",".join(AEROPUERTOS), "format": "json", "hours": 360}, timeout=120)
+def metar(desde, hasta):
+    """METAR rutinarios y especiales de cada aeropuerto (IEM), con lat/lon."""
     filas = []
-    for m in datos:
-        t = datetime.fromtimestamp(m["obsTime"], timezone.utc)
-        hora = (t + timedelta(minutes=30)).replace(minute=0, second=0, microsecond=0)
-        filas.append((m["icaoId"], m.get("lat"), m.get("lon"), hora.isoformat(), visibilidad_m(m.get("visib")),
-                      m.get("wxString") or "", m.get("temp"), m.get("dewp"), m.get("wspd")))
+    for icao in AEROPUERTOS:
+        params = {"station": icao, "data": ["vsby", "wxcodes", "tmpc", "dwpc", "sknt"], "latlon": "yes",
+                  "year1": desde.year, "month1": desde.month, "day1": desde.day,
+                  "year2": hasta.year, "month2": hasta.month, "day2": hasta.day,
+                  "tz": "Etc/UTC", "format": "onlycomma", "missing": "empty", "trace": "empty",
+                  "report_type": ["3", "4"]}
+        url = f"{IEM_URL}?" + "&".join(f"{k}={x}" for k, v in params.items() for x in (v if isinstance(v, list) else [v]))
+        try:
+            texto = http.get_text(url, timeout=120)
+        except Exception as exc:
+            print(f"{icao}: {exc}")
+            continue
+        n = 0
+        for r in csv.DictReader(texto.splitlines()):
+            try:
+                t = datetime.strptime(r["valid"], "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc)
+            except (KeyError, ValueError):
+                continue
+            hora = (t + timedelta(minutes=30)).replace(minute=0, second=0, microsecond=0)
+            vis = visibilidad_m(r.get("vsby"))
+            filas.append((icao, float(r["lat"]), float(r["lon"]), hora.isoformat(), vis, r.get("wxcodes") or "",
+                          r.get("tmpc"), r.get("dwpc"), r.get("sknt")))
+            n += 1
+        print(f"{icao}: {n} reportes")
+        time.sleep(2)
     return filas
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--desde", type=date.fromisoformat, required=True)
+    ap.add_argument("--hasta", type=date.fromisoformat, required=True)
     ap.add_argument("--salida", type=Path, required=True)
     args = ap.parse_args()
     args.salida.mkdir(parents=True, exist_ok=True)
 
-    filas = metar()
+    filas = metar(args.desde, args.hasta)
     with gzip.open(args.salida / "metar.csv.gz", "wt", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(("icao", "lat", "lon", "hora", "visibilidad_m", "tiempo", "temp", "rocio", "viento_kt"))

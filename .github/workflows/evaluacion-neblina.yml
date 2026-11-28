@@ -24,7 +24,7 @@ jobs:
       - name: Instalar ETL
         run: pip install -e .
       - name: Descargar datos
-        run: python scripts/evaluar_neblina.py --salida "$RUNNER_TEMP/eval"
+        run: python scripts/evaluar_neblina.py --desde 2026-08-01 --hasta 2026-11-27 --salida "$RUNNER_TEMP/eval"
       - name: Publicar en la rama eval/neblina-datos
         run: |
           cd "$RUNNER_TEMP/eval"
