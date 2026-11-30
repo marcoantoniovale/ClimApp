@@ -1,10 +1,10 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { type ReactNode, useSyncExternalStore } from "react";
 
 import { estimacionActual, minutoActual, minutoServidor, suscribirMinuto } from "@/lib/ahora";
 import type { AnclaUbicacion, Dia, Hora, Observacion } from "@/lib/data";
-import { cardinal, cielo, esNoche, fechaHora, grados, grados1, hora, region as nombreRegion } from "@/lib/format";
+import { cardinal, categoriaUV, cielo, esNoche, fechaHora, grados, grados1, hora, region as nombreRegion } from "@/lib/format";
 import { cieloAhora, estadoLluvia, lluviaRestoDelDia, mm, type LluviaMedida } from "@/lib/lluvia";
 import { textoProximaLluvia, type ProximaLluvia } from "@/lib/proximaLluvia";
 
@@ -13,6 +13,27 @@ import Flecha from "./Flecha";
 import { useViento } from "./viento";
 
 const OBS_MAX_MIN = 120; // una medición más antigua no se muestra como "actual"
+
+/** Casilla de "Ahora": todas con la misma forma (título, valor, una línea de detalle y, a veces, una nota). */
+function Casilla({ titulo, valor, detalle, extra, title }: {
+  titulo: string; valor: ReactNode; detalle?: ReactNode; extra?: ReactNode; title?: string;
+}) {
+  return (
+    <div className="flex min-h-[4.75rem] flex-col rounded-xl bg-climapp-bg/60 px-3 py-2" title={title}>
+      <dt className="text-xs text-slate-400">{titulo}</dt>
+      <dd className="flex items-center gap-1 text-base font-medium text-slate-100">{valor}</dd>
+      {detalle != null && <dd className="text-xs text-slate-400">{detalle}</dd>}
+      {extra}
+    </div>
+  );
+}
+
+/** "más fría" / "más cálida" que la temperatura real (diferencia de al menos 1 °C). */
+function comparaSensacion(sensacion: number | null | undefined, temperatura: number | null | undefined) {
+  if (sensacion == null || temperatura == null) return undefined;
+  const d = sensacion - temperatura;
+  return d <= -1 ? "más fría" : d >= 1 ? "más cálida" : "igual a la real";
+}
 
 /**
  * Bloque superior: el tiempo de la hora actual (pronóstico ICON + ECMWF) y, si es reciente, la medición
@@ -82,7 +103,6 @@ export default function Ahora({
             <p className="mt-1 text-lg font-medium text-slate-100">
               {estado.texto}{nota && <span className="text-sm font-normal text-slate-400"> ({nota})</span>}
             </p>
-            <p className="text-sm text-slate-400">Sensación {grados(sensacion)}</p>
           </div>
         </div>
       ) : (
@@ -90,33 +110,26 @@ export default function Ahora({
       )}
 
       {ahora && (
-        <dl className="mt-4 grid grid-cols-3 gap-2 text-sm">
-          <div className="rounded-xl bg-climapp-bg/60 px-3 py-2">
-            <dt className="text-xs text-slate-400">Viento</dt>
-            <dd className="flex items-center gap-1 text-slate-100">
-              <Flecha desde={ahora.viento_dir} />{viento.valor(ahora.viento)} {viento.unidad} {cardinal(ahora.viento_dir)}
-            </dd>
-            {ahora.rafaga != null && <dd className="text-xs text-slate-400">ráfagas {viento.valor(ahora.rafaga)}</dd>}
-          </div>
-          <div className="rounded-xl bg-climapp-bg/60 px-3 py-2">
-            <dt className="text-xs text-slate-400">Lluvia</dt>
-            <dd className="text-slate-100">{ahora.precip_prob ?? "–"} %</dd>
-            <dd className="text-xs text-slate-400">
-              {medida?.lloviendo ? `${mm(medida.medida.mm_1h)} medidos`
-                : nota ? `${mm(ahora.precipitacion)} pronost.` : mm(ahora.precipitacion)}
-            </dd>
-            {mostrar24h && medida.medida.mm_24h != null && (
+        <dl className="mt-4 grid grid-cols-3 gap-2 text-sm sm:grid-cols-6">
+          <Casilla titulo="Sensación" valor={grados(sensacion)} detalle={comparaSensacion(sensacion, temperatura)} />
+          <Casilla titulo="Viento" valor={<><Flecha desde={ahora.viento_dir} />{viento.valor(ahora.viento)} {viento.unidad}</>}
+            detalle={`${cardinal(ahora.viento_dir)}${ahora.rafaga != null ? ` · ráf. ${viento.valor(ahora.rafaga)}` : ""}`} />
+          <Casilla titulo="Lluvia" valor={`${ahora.precip_prob ?? "–"} %`}
+            detalle={medida?.lloviendo ? `${mm(medida.medida.mm_1h)} medidos`
+              : nota ? `${mm(ahora.precipitacion)} pronost.` : mm(ahora.precipitacion)}
+            extra={mostrar24h && medida.medida.mm_24h != null && (
               <dd className={`text-xs ${medida.medida.mm_24h > 0 ? "text-sky-300" : "text-slate-400"}`}
                 title={`Lluvia caída en las últimas 24 h en ${medida.medida.nombre}`}>
                 24&nbsp;h: {mm(medida.medida.mm_24h)}
               </dd>
-            )}
-          </div>
-          <div className="rounded-xl bg-climapp-bg/60 px-3 py-2">
-            <dt className="text-xs text-slate-400">Hoy</dt>
-            <dd className="text-slate-100">{grados(hoy?.temperatura_max)} / {grados(hoy?.temperatura_min)}</dd>
-            <dd className="text-xs text-slate-400">máx. / mín.</dd>
-          </div>
+            )} />
+          <Casilla titulo="Humedad" valor={ahora.humedad == null ? "–" : `${Math.round(ahora.humedad)} %`}
+            detalle={ahora.punto_rocio != null ? `rocío ${grados(ahora.punto_rocio)}` : "punto de rocío –"} />
+          <Casilla titulo="Índice UV" valor={ahora.indice_uv == null ? "–" : Math.round(ahora.indice_uv)}
+            detalle={ahora.indice_uv == null ? "sin dato"
+              : `${categoriaUV(ahora.indice_uv)}${hoy?.indice_uv_max != null && Math.round(hoy.indice_uv_max) > Math.round(ahora.indice_uv) ? ` · máx. ${Math.round(hoy.indice_uv_max)}` : ""}`}
+            title="Índice UV del modelo GFS; el máximo es el de hoy" />
+          <Casilla titulo="Hoy" valor={`${grados(hoy?.temperatura_max)} / ${grados(hoy?.temperatura_min)}`} detalle="máx. / mín." />
         </dl>
       )}
 
