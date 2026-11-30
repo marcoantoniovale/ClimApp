@@ -455,6 +455,10 @@ Costo objetivo MVP: ~1,5–10 USD/mes.
 - ETL (`snapshot.indice_neblina`, `nivel_neblina`, `neblina_del_dia`): campo `neblina` (1–3) en horas y días. Web: texto e ícono por nivel en "Ahora", hora a hora y días ([WeatherIcon.tsx](ClimAppWeb/web/src/components/WeatherIcon.tsx)); la tarjeta de hoy recalcula el nivel con las horas que quedan.
 - Pruebas: ETL 121, web 46; tipos, lint y build.
 
+### 2026-11-30 — rama `ccr-4fc20060-hdky4r` (humedad e índice UV en "Ahora")
+- Pedido del usuario: humedad e índice UV en la tarjeta del clima actual, con la información uniforme. [Ahora.tsx](ClimAppWeb/web/src/components/pronostico/Ahora.tsx): seis casillas iguales (`Casilla`: título, valor y una línea de detalle), 3 columnas en el celular y 6 en pantallas anchas: **Sensación** (más fría / más cálida / igual a la real; sale de bajo la temperatura), **Viento** (flecha y velocidad; dirección y ráfagas), **Lluvia** (probabilidad; mm y, si corresponde, lo caído en 24 h), **Humedad** (punto de rocío), **Índice UV** (categoría y máximo de hoy; los puertos no tienen UV: "sin dato") y **Hoy** (máx. / mín.).
+- Revisado con capturas (celular y escritorio, claro y oscuro: Santiago, Loncura, puerto de Quintero). Pruebas web 46; tipos, lint y build.
+
 ---
 
 ## 8. Pendientes
