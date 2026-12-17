@@ -468,6 +468,7 @@ Costo objetivo MVP: ~1,5–10 USD/mes.
 - **Séptimo día completo** (`FORECAST_DAYS` 8; le faltaban 3 horas). Sin costo de cuota (ICON 14 variables, ECMWF 10; punto de rocío calculado).
 - Scripts nuevos: [evaluar_archivo.py](ClimAppWeb/etl/scripts/evaluar_archivo.py) (modelos, Yr y ClimApp contra las estaciones) y [evaluar_nubosidad.py](ClimAppWeb/etl/scripts/evaluar_nubosidad.py) (METAR).
 - Pruebas: ETL 125, web 46; corrida en seco con datos en vivo en 8 ciudades. Sin migraciones.
+- Aplicado en producción (autorizado por el usuario): PR #65 fusionado; `pronostico`, `correccion` y `precalculo` ejecutados en Actions; 427 ubicaciones publicadas, séptimo día con 24 horas, `/api/health` OK.
 
 ---
 
@@ -524,7 +525,9 @@ Propuestas en [docs/fase1-mapeo-requisitos.md §6](docs/fase1-mapeo-requisitos.m
 - [ ] Lluvia y neblina (§10–§12; recalibrada el 2026-11-28): repetir en verano (lluvias del altiplano, dic–mar) e invierno con `etl/scripts/evaluar_lluvia.py` + `evaluacion_lluvia/` (README); revisar `PROB_CALIBRACION`, `LLUVIA_MM` (0,5 mm), `PROB_HORA_MIN`, `CHUBASCOS_PROB` y `NEBLINA_HR` (93 %). La neblina no es evaluable sin METAR guardados. Vigilar errores 429 de Open-Meteo con UKMO/JMA.
 - [ ] Revisar la validación fuera de muestra (`algoritmo_validacion`, desde el 2026-11-28) antes de la próxima recalibración de temperatura.
 - [x] **Ícono de neblina según su densidad** (2026-11-28, §13). Pendiente: revisar en invierno (temporada de niebla costera) con `evaluar_neblina.py`.
-- [ ] Tras fusionar `feature/comparacion-yr-meteored`: ejecutar en Actions `pronostico`, `correccion` y `precalculo` (hasta entonces las filas guardadas traen la nubosidad total de ICON) y revisar una comuna.
+- [x] PR #65 (nubosidad, viento y hora del sesgo) aplicado y verificado en producción (2026-12-17).
+- [ ] Avisos: ampliar `LANDMARKS` con la zona "Taltal a Punta Boyeruca" (sin resolver el 2026-12-17: ese aviso no se asigna a comunas).
+- [ ] Tamaño de la base: 244 → 274 MB al guardar 8 días de pronóstico (`forecast_current` 87 → 117 MB, parte es espacio por reutilizar tras varias descargas seguidas); volver a medir en unos días (límite 500 MB).
 - [ ] Cuota diaria de Open-Meteo: rechazos 429 el 2026-11-22 y el 2026-12-14; si se repiten, espaciar `localidades_perfil`.
 - [ ] La validación diaria aprende y mide con el mismo rótulo de hora: para comparar cambios del sesgo usar `scripts/evaluar_archivo.py`.
 - [ ] Opcional: Vercel Speed Insights (velocidad real en celulares).
