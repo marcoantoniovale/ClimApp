@@ -459,6 +459,16 @@ Costo objetivo MVP: ~1,5–10 USD/mes.
 - Pedido del usuario: humedad e índice UV en la tarjeta del clima actual, con la información uniforme. [Ahora.tsx](ClimAppWeb/web/src/components/pronostico/Ahora.tsx): seis casillas iguales (`Casilla`: título, valor y una línea de detalle), 3 columnas en el celular y 6 en pantallas anchas: **Sensación** (más fría / más cálida / igual a la real; sale de bajo la temperatura), **Viento** (flecha y velocidad; dirección y ráfagas), **Lluvia** (probabilidad; mm y, si corresponde, lo caído en 24 h), **Humedad** (punto de rocío), **Índice UV** (categoría y máximo de hoy; los puertos no tienen UV: "sin dato") y **Hoy** (máx. / mín.).
 - Revisado con capturas (celular y escritorio, claro y oscuro: Santiago, Loncura, puerto de Quintero). Pruebas web 46; tipos, lint y build.
 
+### 2026-12-17 — rama `feature/comparacion-yr-meteored`
+- Pedido del usuario: comparar los pronósticos con Yr y Meteored y aplicar los ajustes necesarios. Detalle en [docs/precision-evaluacion.md §14](docs/precision-evaluacion.md). Las diferencias con otras aplicaciones indican dónde mirar; los ajustes se deciden con mediciones.
+- **Resultado** (30 días, estaciones DMC, 0–48 h): temperatura ClimApp 0,97 °C, Yr 1,44; viento 5,04 vs 6,74 km/h. Acercarse a Yr empeoraría. **Meteored prohíbe la extracción masiva y usar sus datos para perfeccionar modelos**: lectura única de 8 páginas, sin guardar datos ni calibrar con ellos.
+- **Nubosidad e ícono** (mostraba demasiado "nublado"): ICON contaba enteros los cirros (+17 puntos vs METAR). Ahora nubes bajas y medias de ICON + ECMWF, calibradas (`snapshot.nubosidad_calibrada`); en horas secas el ícono sale de la nubosidad: clase correcta 59–61 → 69 %.
+- **Viento**: mezcla ICON + ECMWF (5,23 → 5,04 km/h); ráfagas de ICON.
+- **Sesgo de temperatura** a la hora más cercana de la lectura (`correccion.hora_cercana`; antes quedaba ~40 min corrido), ventana ±1 h y K 3: 0,987 → 0,973 °C.
+- **Séptimo día completo** (`FORECAST_DAYS` 8; le faltaban 3 horas). Sin costo de cuota (ICON 14 variables, ECMWF 10; punto de rocío calculado).
+- Scripts nuevos: [evaluar_archivo.py](ClimAppWeb/etl/scripts/evaluar_archivo.py) (modelos, Yr y ClimApp contra las estaciones) y [evaluar_nubosidad.py](ClimAppWeb/etl/scripts/evaluar_nubosidad.py) (METAR).
+- Pruebas: ETL 125, web 46; corrida en seco con datos en vivo en 8 ciudades. Sin migraciones.
+
 ---
 
 ## 8. Pendientes
@@ -514,6 +524,9 @@ Propuestas en [docs/fase1-mapeo-requisitos.md §6](docs/fase1-mapeo-requisitos.m
 - [ ] Lluvia y neblina (§10–§12; recalibrada el 2026-11-28): repetir en verano (lluvias del altiplano, dic–mar) e invierno con `etl/scripts/evaluar_lluvia.py` + `evaluacion_lluvia/` (README); revisar `PROB_CALIBRACION`, `LLUVIA_MM` (0,5 mm), `PROB_HORA_MIN`, `CHUBASCOS_PROB` y `NEBLINA_HR` (93 %). La neblina no es evaluable sin METAR guardados. Vigilar errores 429 de Open-Meteo con UKMO/JMA.
 - [ ] Revisar la validación fuera de muestra (`algoritmo_validacion`, desde el 2026-11-28) antes de la próxima recalibración de temperatura.
 - [x] **Ícono de neblina según su densidad** (2026-11-28, §13). Pendiente: revisar en invierno (temporada de niebla costera) con `evaluar_neblina.py`.
+- [ ] Tras fusionar `feature/comparacion-yr-meteored`: ejecutar en Actions `pronostico`, `correccion` y `precalculo` (hasta entonces las filas guardadas traen la nubosidad total de ICON) y revisar una comuna.
+- [ ] Cuota diaria de Open-Meteo: rechazos 429 el 2026-11-22 y el 2026-12-14; si se repiten, espaciar `localidades_perfil`.
+- [ ] La validación diaria aprende y mide con el mismo rótulo de hora: para comparar cambios del sesgo usar `scripts/evaluar_archivo.py`.
 - [ ] Opcional: Vercel Speed Insights (velocidad real en celulares).
 - [ ] **Upstash** (2026-10-29): el usuario sigue en el plan gratuito; mientras esté bloqueado la web lee el respaldo de GitHub (etiqueta `datos`). Tras el reinicio mensual, revisar en la consola de Upstash el uso diario (comandos y transferencia); esperado ~300 comandos y ~75 MB al día de escrituras más las lecturas de la web. Desde el 2026-10-29 los pronósticos por ubicación se leen de GitHub; si aun así se acerca al límite, subir el `revalidate` de las páginas (hoy 10 min).
 - [ ] Tras el reinicio de Upstash: verificar que `respaldo_publicado` escribe la clave `respaldo` y que la web lee `loc` desde el commit (no desde la etiqueta).

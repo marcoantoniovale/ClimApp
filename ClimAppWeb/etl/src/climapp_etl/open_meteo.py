@@ -42,10 +42,10 @@ MODEL_VARIABLES = {
     "icon": {
         "temperature_2m": "temperatura",
         "apparent_temperature": "sensacion_termica",
-        "dew_point_2m": "punto_rocio",
         "weather_code": "estado_cielo",
         "relative_humidity_2m": "humedad",
-        "cloud_cover": "nubosidad",
+        "cloud_cover_low": "nubes_bajas",      # → nubosidad (nubosidad_efectiva, §14)
+        "cloud_cover_mid": "nubes_medias",
         "precipitation_probability": "precip_prob",
         "precipitation": "precipitacion",
         "snowfall": "nieve",
@@ -65,6 +65,10 @@ MODEL_VARIABLES = {
         "precipitation_probability": "precip_prob",
         "weather_code": "estado_cielo",
         "relative_humidity_2m": "humedad",   # neblina: humedad media ICON + ECMWF (§10)
+        "wind_speed_10m": "viento_vel",      # viento: mezcla ICON + ECMWF (§14); las ráfagas siguen de ICON
+        "wind_direction_10m": "viento_dir",
+        "cloud_cover_low": "nubes_bajas",
+        "cloud_cover_mid": "nubes_medias",
     },
     "gfs": {  # complementarias: ICON no las calcula; lluvia para la mediana de modelos
         "uv_index": "indice_uv",
@@ -75,8 +79,12 @@ MODEL_VARIABLES = {
     "jma": {"precipitation": "precipitacion"},
 }
 
+# Capas de nubes: no se guardan; se resumen en `nubosidad` al leer la respuesta (_derivar).
+CAPAS_NUBES = ("nubes_bajas", "nubes_medias")
+
 # Todas las columnas de forecast_current, en orden estable.
-COLUMNS = list(dict.fromkeys(c for vs in MODEL_VARIABLES.values() for c in vs.values()))
+COLUMNS = [c for c in dict.fromkeys(c for vs in MODEL_VARIABLES.values() for c in vs.values()) if c not in CAPAS_NUBES]
+COLUMNS += ["nubosidad", "punto_rocio"]      # derivadas (_derivar)
 
 # Compatibilidad: todas las variables (p. ej. para pruebas) y subconjunto que se archiva (ICON).
 VARIABLES = {k: v for vs in MODEL_VARIABLES.values() for k, v in vs.items()}
@@ -218,6 +226,33 @@ def marine_rows(response: dict) -> Iterator[tuple[datetime, dict]]:
             yield datetime.fromisoformat(t).replace(tzinfo=timezone.utc), values
 
 
+def nubosidad_efectiva(bajas: float | None, medias: float | None) -> float | None:
+    """Cielo cubierto (%) por nubes bajas y medias (traslape al azar de las capas). Las altas (cirros, que dejan
+    pasar el sol) no cuentan: la nubosidad total de ICON las incluye enteras y sobrestimaba ~17 puntos frente a
+    los METAR; pedirlas para darles menos peso costaba cuota y no mejoraba (docs/precision-evaluacion.md §14)."""
+    if bajas is None and medias is None:
+        return None
+    return 100 * (1 - (1 - (bajas or 0) / 100) * (1 - (medias or 0) / 100))
+
+
+def punto_de_rocio(temperatura: float | None, humedad: float | None) -> float | None:
+    """Punto de rocío (°C) con la fórmula de Magnus: evita pedir una variable más."""
+    if temperatura is None or not humedad:
+        return None
+    g = math.log(humedad / 100) + 17.625 * temperatura / (243.04 + temperatura)
+    return 243.04 * g / (17.625 - g)
+
+
+def _derivar(values: dict) -> dict:
+    """ICON y ECMWF: reemplaza las capas de nubes por `nubosidad` y calcula el punto de rocío."""
+    if "nubes_bajas" not in values:
+        return values
+    capas = [values.pop(c, None) for c in CAPAS_NUBES]
+    values["nubosidad"] = nubosidad_efectiva(*capas)
+    values["punto_rocio"] = punto_de_rocio(values.get("temperatura"), values.get("humedad"))
+    return values
+
+
 def rows(response: dict, variables: dict[str, str],
          models: list[str] | None = None) -> Iterator[tuple[str, datetime, dict]]:
     """Convierte la respuesta de una ubicación en (modelo, hora_valida_utc, {columna: valor}).
@@ -238,7 +273,7 @@ def rows(response: dict, variables: dict[str, str],
                     value = None
                 values[col] = plausible(col, value)
             if any(v is not None for v in values.values()):
-                yield model, valid_time, values
+                yield model, valid_time, _derivar(values)
 
 
 ELEVATION_URL = "https://api.open-meteo.com/v1/elevation"

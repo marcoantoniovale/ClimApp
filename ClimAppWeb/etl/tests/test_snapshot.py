@@ -354,3 +354,13 @@ def test_densidad_de_la_neblina():
     assert snapshot.neblina_del_dia(horas) == 3
     assert snapshot.neblina_del_dia(horas[:2] + horas[5:]) == 1
     assert snapshot.neblina_del_dia([(t0, {})]) is None
+
+
+def test_hora_seca_segun_la_nubosidad_calibrada():
+    assert [snapshot.nubosidad_calibrada(v) for v in (None, 0, 30, 45, 100)] == [None, 0, 30, 70, 100]
+    horas = [snapshot.nubosidad_calibrada(v) for v in range(0, 101, 5)]
+    assert horas == sorted(horas)
+    for nubes, cielo in ((5, 0), (20, 1), (50, 2), (80, 3)):
+        h = _horas([0.0, 0.0], codigo=3, nubosidad=nubes)       # el modelo dice "nublado": manda la nubosidad
+        snapshot.cielo_por_hora(h)
+        assert {x["estado_cielo"] for x in h.values()} == {cielo}
