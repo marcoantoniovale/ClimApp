@@ -23,7 +23,7 @@ def test_filas_por_modelo_y_hora(response):
     assert {m for m, _, _ in rows} == {"gfs", "icon"}
     model, valid_time, values = rows[0]
     assert valid_time == datetime(2026, 10, 1, 0, tzinfo=timezone.utc)
-    assert set(values) == set(open_meteo.VARIABLES.values())
+    assert set(values) == set(open_meteo.COLUMNS)          # las capas de nubes quedan resumidas en nubosidad
 
 
 def test_variables_ausentes_quedan_nulas(response):
@@ -31,6 +31,22 @@ def test_variables_ausentes_quedan_nulas(response):
     _, _, values = next(open_meteo.rows(response[0], open_meteo.VARIABLES))
     assert values["estado_cielo"] is None and values["indice_uv"] is None
     assert values["temperatura"] is not None and values["presion"] > 900
+
+
+def test_nubosidad_efectiva_y_punto_de_rocio():
+    assert open_meteo.nubosidad_efectiva(0, 0) == pytest.approx(0)
+    assert open_meteo.nubosidad_efectiva(100, 0) == pytest.approx(100)
+    assert open_meteo.nubosidad_efectiva(50, 50) == pytest.approx(75)
+    assert open_meteo.nubosidad_efectiva(None, None) is None
+    assert open_meteo.punto_de_rocio(20, 50) == pytest.approx(9.3, abs=0.1)
+    assert open_meteo.punto_de_rocio(20, 100) == pytest.approx(20)
+    assert open_meteo.punto_de_rocio(20, None) is None
+
+
+def test_icon_y_ecmwf_no_gastan_mas_cuota():
+    assert len(open_meteo.MODEL_VARIABLES["ecmwf"]) <= 10       # más de 10 variables cuentan como llamadas extra
+    assert len(open_meteo.MODEL_VARIABLES["icon"]) <= 14
+    assert not set(open_meteo.CAPAS_NUBES) & set(open_meteo.COLUMNS)
 
 
 def test_horas_sin_datos_se_omiten():

@@ -3,6 +3,7 @@
 Temperatura y sensación térmica: mezcla de ICON y ECMWF IFS (promedio por hora; máximas y mínimas: promedio
 de las de cada modelo). Probabilidad de lluvia: la media de ICON y ECMWF, calibrada con mediciones (§10). El resto de las variables vienen de ICON (humedad: ICON +
 ECMWF) y GFS aporta índice UV y visibilidad (docs/precision-evaluacion.md).
+Viento y nubosidad: mezcla de ICON y ECMWF (§14); ráfagas, de ICON.
 
 Lluvia y cielo (algoritmo ClimApp, §10, evaluado el 2026-10-06 con pluviógrafos DMC y METAR): la lluvia de
 cada hora es la MEDIANA de ICON, ECMWF, GFS, UKMO y JMA; la hora "llueve" si la mediana es ≥ 0,2 mm, con
@@ -159,10 +160,24 @@ def _lluvia_horaria(values):
     return median(values) if len(values) >= 3 else mean(values)
 
 
+NUBES_CUBIERTO = 45.0    # nubosidad media de los modelos desde la que el cielo se ve nublado (§14)
+
+
+def nubosidad_calibrada(media: float | None) -> float | None:
+    """Nubosidad media ICON + ECMWF → nubosidad observada. Al promediar dos modelos casi no quedan valores altos:
+    con NUBES_CUBIERTO (45) el cielo ya estaba nublado (BKN/OVC en los METAR). Lineal por tramos, deja los
+    umbrales de siempre: 30 sigue en 30, 45 pasa a 70 y 100 a 100 (ajustado en sep–oct, probado en nov–dic)."""
+    if media is None or media < 30:
+        return media
+    if media < NUBES_CUBIERTO:
+        return 30 + (media - 30) * 40 / (NUBES_CUBIERTO - 30)
+    return 70 + (media - NUBES_CUBIERTO) * 30 / (100 - NUBES_CUBIERTO)
+
+
 def _nubes(nubosidad) -> int:
     if nubosidad is None or nubosidad >= 70:
         return 3
-    return 2 if nubosidad >= 30 else 1
+    return 2 if nubosidad >= 30 else 1 if nubosidad >= 15 else 0
 
 
 def cielo_por_hora(hours: dict[datetime, dict]) -> None:
@@ -195,8 +210,12 @@ def cielo_por_hora(hours: dict[datetime, dict]) -> None:
         elif mm < 0.1 and (nivel := nivel_neblina(indice_neblina(h))):
             h["estado_cielo"] = 45
             h["neblina"] = nivel
-        elif code is None or code in _LLUVIA_MODELO or code in (45, 48):
-            h["estado_cielo"] = None if code is None and h["nubosidad"] is None else _nubes(h["nubosidad"])
+        elif h["nubosidad"] is not None:
+            # Hora seca: manda la nubosidad. El código de los modelos (el más severo de ICON y ECMWF) acertaba
+            # 59 % de las horas y la nubosidad calibrada, 67 % (§14).
+            h["estado_cielo"] = _nubes(h["nubosidad"])
+        elif code in _LLUVIA_MODELO or code in (45, 48):
+            h["estado_cielo"] = _nubes(None)
 
 
 PROXIMA_HORAS = 48       # horizonte de "próxima lluvia"
@@ -318,7 +337,7 @@ def consensus_hours(rows) -> dict[datetime, dict]:
             "viento_rafaga": _avg(m.get("viento_rafaga") for m in models),
             "presion": _avg(m.get("presion") for m in models),
             "punto_rocio": _avg(m.get("punto_rocio") for m in models),
-            "nubosidad": _avg(m.get("nubosidad") for m in models),
+            "nubosidad": nubosidad_calibrada(_avg(m.get("nubosidad") for m in models)),
             "visibilidad": _avg(m.get("visibilidad") for m in models),
             "isoterma_0": _avg(m.get("isoterma_0") for m in models),
             "nieve": _avg(m.get("nieve") for m in models),

@@ -282,3 +282,39 @@ Primera medición con los datos de producción (7 días hasta el 27-nov, 20.438 
 | ≥ 99,5 | 3 · Niebla densa | 670 | 39 % | 30 % | 25 % |
 
 El nivel mezcla probabilidad y densidad (con más humedad la neblina es más probable y más espesa): sigue siendo una señal débil, como toda niebla con modelos globales. El día de neblina toma el nivel más alto que dure ≥ 3 horas. Íconos (`WeatherIcon`): débil, sol o luna con dos líneas tenues; neblina, nube y tres líneas; niebla densa, franjas gruesas que lo tapan todo.
+
+## 14. Comparación con Yr y Meteored; nubosidad, viento y hora del sesgo (2026-12-17)
+
+Pedido del usuario: revisar los pronósticos de Yr y Meteored, comparar y ajustar. Criterio: las diferencias con otras aplicaciones indican **dónde mirar**; los ajustes se deciden con **mediciones**.
+
+**Fuentes.** Yr: API Locationforecast de MET Norway (CC BY 4.0) y su archivo en las estaciones (`forecast_archive`, 30 días). Meteored: lectura única de 8 páginas públicas; sus condiciones prohíben la extracción masiva y usar sus datos para perfeccionar modelos, así que **no se guardan en el proyecto ni se usaron para calibrar**.
+
+**Foto del 17-dic (8 ciudades, próximas horas).** La temperatura coincide (diferencia media 0,9 °C con ambas). ClimApp daba 15–20 puntos más de nubosidad que las dos y Yr, mucho más viento en la costa que ClimApp y Meteored. La lluvia del 23-dic en Temuco (Yr 29 mm, ClimApp 0,6) no es un error: solo ECMWF trae ese frente (35 mm) y ICON, GFS y JMA casi nada (UKMO 6 mm); Yr sigue a ECMWF y ClimApp, la mediana.
+
+**Contra las mediciones** (`scripts/evaluar_archivo.py`, 0–48 h, estaciones DMC, 18-nov a 17-dic; sesgo fuera de muestra, ya con el ajuste de hora de más abajo):
+
+| Error medio | ClimApp | ICON + ECMWF | ICON | ECMWF | Yr |
+|---|---|---|---|---|---|
+| Temperatura (18.373 horas) | **0,97 °C** | 1,20 | 1,23 | 1,40 | 1,44 |
+| Viento (24.262 horas) | **5,04 km/h** (mezcla, nuevo) | 5,04 | 5,23 (antes) | 5,37 | 6,74 (sesgo +3,6) |
+
+Acercarse a Yr empeoraría ambas. Meteored no se puede medir así: no hay archivo de sus pronósticos.
+
+**Viento: mezcla ICON + ECMWF** (antes solo ICON): 5,23 → 5,04 km/h, mejor en las 5 semanas, en la costa y en el interior; dirección 36,0° → 33,9° (promedio vectorial). Con METAR (37 mil horas): 6,01 → 5,85. Las ráfagas siguen de ICON.
+
+**Nubosidad y cielo de las horas secas** (`scripts/evaluar_nubosidad.py`; METAR de 20 aeropuertos, 20-sep a 16-dic, 37.214 horas). La nubosidad total de ICON cuenta enteros los cirros, que dejan pasar el sol, y sobrestima 17 puntos. El ícono, además, usaba el código más severo de ICON y ECMWF. Ahora: nubes bajas y medias de ICON y ECMWF, promediadas y calibradas (`snapshot.nubosidad_calibrada`: 45 % de media ya se ve nublado), y en las horas secas el ícono sale de esa nubosidad. Ajustado con sep–oct y probado con nov–dic:
+
+| nov–dic (18.653 horas) | Error medio | Sesgo | Clase correcta (despejado / parcial / nublado) | Error grave (despejado por nublado o al revés) |
+|---|---|---|---|---|
+| Nubosidad total de ICON (antes) | 28,2 | +16,4 | 61 % | 15 % |
+| **Nubes bajas y medias, mezcla calibrada** | **22,0** | **+5,4** | **69 %** | **13 %** |
+
+El ícono horario anterior (código más severo, solo horas secas) acertaba 59 % con 17 % de errores graves. Contar las nubes altas al 30 % daba lo mismo (69 % y 13 %) y costaba cuota. Limitación: CAVOK solo asegura que no hay nubes bajo 5.000 pies; con cirros densos ClimApp puede mostrar despejado un cielo velado.
+
+**Hora del sesgo.** Las lecturas DMC llegan al minuto 30 o 45, pero el error se guardaba en la hora truncada: lo aprendido a las 14:45 se aplicaba a las 14:00. Ahora va a la hora más cercana (`correccion.hora_cercana`), con ventana ±1 h (antes ±2) y K 3 (antes 6). Pronóstico archivado contra la medición interpolada a la hora en punto: 0,987 → 0,973 °C (primera mitad 1,017 → 1,001; segunda 0,945 → 0,933); a las 15 h el sesgo restante baja de +0,25 a +0,10 °C. La validación diaria (`algoritmo_validacion`) **no ve esta mejora** (0,947 → 0,945): aprende y mide con el mismo rótulo. Las comunas sin estación no cambian.
+
+**Séptimo día completo.** `FORECAST_DAYS` 7 → 8: los días de Open-Meteo parten a las 00:00 UTC y al séptimo día de Chile le faltaban 3 horas.
+
+**Cuota de Open-Meteo: sin costo adicional.** ICON sigue en 14 variables (el punto de rocío se calcula con la fórmula de Magnus) y ECMWF llega a 10, el máximo que cuenta como una llamada. Hubo rechazos por límite diario el 22-nov y el 14-dic.
+
+**Después del cambio** (corrida en seco, mismas ciudades): la diferencia con Meteored baja de 27 a 17 puntos en nubosidad y de 2,4 a 1,3 km/h en viento, sin haberse usado para ajustar.

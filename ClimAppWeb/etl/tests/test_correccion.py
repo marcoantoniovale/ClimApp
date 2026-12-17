@@ -17,10 +17,17 @@ def residuos(valor_por_hora, horas=48, desde=T0):
 def test_sesgo_por_hora_con_horas_vecinas_y_atenuacion():
     s = c.sesgos(residuos(lambda i: 3.0 if 12 <= (i % 24) < 18 else 0.0), AHORA)   # ICON +3 °C en la tarde
     assert len(s) == 24
-    assert s[15]["sesgo_bruto"] == pytest.approx(3.0) and s[15]["n"] == 10     # 13–17 h de 2 días
+    assert s[15]["sesgo_bruto"] == pytest.approx(3.0) and s[15]["n"] == 6      # 14–16 h de 2 días
     assert 0 < s[15]["sesgo"] < 3.0                                  # atenuado: pocas horas
-    assert s[12]["sesgo_bruto"] == pytest.approx(1.8, abs=0.05)              # 10–14 h: 3 de 5 horas con +3 °C
+    assert s[12]["sesgo_bruto"] == pytest.approx(2.0, abs=0.05)              # 11–13 h: 2 de 3 horas con +3 °C
     assert s[0]["sesgo"] == pytest.approx(0.0)
+
+
+def test_lectura_va_a_su_hora_mas_cercana():
+    t = datetime(2026, 12, 17, 17, 45, tzinfo=timezone.utc)          # 14:45 en Chile
+    assert c.hora_cercana(t) == datetime(2026, 12, 17, 18, tzinfo=timezone.utc)
+    assert c.franja(t) == 15 and c.franja(t - timedelta(minutes=30)) == 14
+    assert c.franja(datetime(2026, 12, 18, 2, 45, tzinfo=timezone.utc)) == 0      # 23:45 → 0 h
 
 
 def test_sesgo_olvida_lo_antiguo_y_se_limita():

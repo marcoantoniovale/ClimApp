@@ -19,7 +19,7 @@ from .db import last_attempt, last_success, track_run
 
 log = logging.getLogger("climapp_etl")
 
-FORECAST_DAYS = 7
+FORECAST_DAYS = 8           # cuentan desde las 00:00 UTC: con 7, al séptimo día de Chile le faltaban 3 horas
 ARCHIVE_DAYS = 3            # los días cuentan desde las 00:00 UTC; 3 cubren 48 h desde cualquier hora
 ARCHIVE_HORIZON = timedelta(hours=48)
 ARCHIVE_STEP_HOURS = 6
@@ -995,10 +995,10 @@ def corrections(conn: psycopg.Connection) -> None:
         now = datetime.now(timezone.utc)
         residuos: dict[str, list[tuple[datetime, float]]] = defaultdict(list)
         for sid, t, r in conn.execute("""
-                select station_id, hora, icon - medido from station_residuals
+                select station_id, observed_at, icon - medido from station_residuals
                 where qc = 'ok' and hora > now() - make_interval(days => %s)""",
                 (correccion.VENTANA_DIAS + VALIDACION_DIAS,)):   # + los días validados: cada uno aprende de los 30 previos
-            residuos[sid].append((t, r))
+            residuos[sid].append((correccion.hora_cercana(t), r))
         filas = []
         for sid, serie in residuos.items():
             filas += [(sid, f, v["sesgo"], v["sesgo_bruto"], v["n"], v["error_antes"])

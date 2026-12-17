@@ -9,7 +9,7 @@ Pronóstico base: mezcla de ICON y ECMWF IFS 9 km (promedio). En lo que sigue, "
    sensor pegado y discrepancia con las estaciones vecinas. Solo las horas "ok" se usan.
 2. Sesgo sistemático (lo que ICON suele equivocarse ahí y a esa hora), por estación y hora local, con
    los errores de las horas vecinas (±VENTANA_HORAS; recalibrado el 2026-10-26, antes 4 franjas fijas de
-   6 h): promedio del error con olvido exponencial (vida media VIDA_MEDIA_DIAS; equivale a un filtro de
+   6 h; desde el 2026-12-17 cada lectura va a su hora más cercana): promedio del error con olvido exponencial (vida media VIDA_MEDIA_DIAS; equivale a un filtro de
    Kalman de nivel local en régimen), atenuado con pocos datos: sesgo = media · n / (n + K).
    Se rectifica solo con cada hora nueva.
 3. Anomalía del momento (lo que hoy se aparta de lo habitual): a = medido − (ICON − sesgo) en la última
@@ -38,8 +38,8 @@ MODELOS_BASE = ("icon", "ecmwf")
 
 # Sesgo sistemático
 N_FRANJAS = 24           # el sesgo se calcula para cada hora local ("franja" = hora 0–23)
-VENTANA_HORAS = 2        # cada hora usa los errores de las horas h−2 … h+2
-K = 6.0                  # horas (ponderadas) para que el sesgo pese la mitad
+VENTANA_HORAS = 1        # cada hora usa los errores de las horas h−1 … h+1 (§14; antes ±2)
+K = 3.0                  # horas (ponderadas) para que el sesgo pese la mitad
 MAX_SESGO = 5.0          # °C
 VIDA_MEDIA_DIAS = 7.0
 VENTANA_DIAS = 30
@@ -69,8 +69,14 @@ VECINAS_MIN = 3
 VECINAS_MAX_DIF = 5.0    # °C de diferencia de error con la mediana de las vecinas
 
 
+def hora_cercana(t: datetime) -> datetime:
+    """Hora en punto más cercana. Las lecturas DMC llegan al minuto 30 o 45: con la hora truncada, el error
+    de las 14:45 se aplicaba a las 14:00 y el sesgo quedaba ~40 minutos corrido (§14)."""
+    return (t + timedelta(minutes=30)).replace(minute=0, second=0, microsecond=0)
+
+
 def franja(t: datetime) -> int:
-    return t.astimezone(CHILE).hour
+    return hora_cercana(t).astimezone(CHILE).hour
 
 
 def km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
