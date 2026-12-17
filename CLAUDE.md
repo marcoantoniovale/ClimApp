@@ -551,7 +551,7 @@ Propuestas en [docs/fase1-mapeo-requisitos.md §6](docs/fase1-mapeo-requisitos.m
 - [ ] Revisar la validación fuera de muestra (`algoritmo_validacion`, desde el 2026-11-28) antes de la próxima recalibración de temperatura.
 - [x] **Ícono de neblina según su densidad** (2026-11-28, §13). Pendiente: revisar en invierno (temporada de niebla costera) con `evaluar_neblina.py`.
 - [x] PR #65 (nubosidad, viento y hora del sesgo) aplicado y verificado en producción (2026-12-17).
-- [ ] Tras fusionar `fix/avisos-zonas`: ejecutar `avisos` en Actions y verificar el aviso vigente en una comuna del tramo.
+- [x] PR #66 (zonas de avisos) aplicado y verificado en producción (2026-12-17): "Taltal a Punta Boyeruca" en 31 comunas, 0 zonas sin resolver.
 - [ ] Avisos: `/api/health` no detecta zonas sin resolver (quedan como `parcial` en `ingestion_runs`); evaluar que `vigilancia.yml` avise cuando un aviso vigente no tenga comunas.
 - [ ] Tamaño de la base: 244 → 274 MB al guardar 8 días de pronóstico (`forecast_current` 87 → 117 MB, parte es espacio por reutilizar tras varias descargas seguidas); volver a medir en unos días (límite 500 MB).
 - [ ] Cuota diaria de Open-Meteo: rechazos 429 el 2026-11-22 y el 2026-12-14; si se repiten, espaciar `localidades_perfil`.
