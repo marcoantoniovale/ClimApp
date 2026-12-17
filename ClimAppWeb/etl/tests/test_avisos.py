@@ -78,6 +78,44 @@ def test_islas_y_lugares_unicos(resolver, nombres):
     assert "Punta Arenas" in names(resolver, nombres, "BAHIA DE PUNTA ARENAS Y PUERTO HARRIS")
 
 
+def test_taltal_a_punta_boyeruca(resolver, nombres):
+    n = names(resolver, nombres, "TALTAL A PUNTA BOYERUCA")
+    assert {"Taltal", "Coquimbo", "Valparaíso", "Pichilemu", "Paredones"} <= n
+    assert not n & {"Antofagasta", "Vichuquén", "Constitución", "Isla de Pascua", "Juan Fernández"}
+
+
+def test_tramos_con_region_de(resolver, nombres):
+    esperado = names(resolver, nombres, "MAULE A LOS RIOS")
+    assert names(resolver, nombres, "REGION DEL MAULE A LOS RIOS") == esperado
+    assert names(resolver, nombres, "REGIÓN DEL MAULE A LA REGIÓN DE LOS RÍOS") == esperado
+    assert {"Arauco", "Tirúa", "Corral"} <= names(resolver, nombres, "ARAUCO HASTA LA REGIÓN DE LOS RÍOS")
+    araucania = names(resolver, nombres, "REGIÓN DEL MAULE A LA REGIÓN DE LA ARAUCANÍA")
+    assert {"Constitución", "Carahue"} <= araucania and "Valdivia" not in araucania
+    valpo = names(resolver, nombres, "REGIÓN DE VALPARAÍSO")          # la región, no la comuna; sin islas
+    assert {"Quintero", "San Antonio", "Valparaíso"} <= valpo and "Isla de Pascua" not in valpo
+    mag = names(resolver, nombres, "AGUAS INTERIORES REGIÓN DE MAGALLANES")
+    assert {"Punta Arenas", "Natales"} <= mag and "Antártica" not in mag
+
+
+def test_zonas_australes_y_latitudes(resolver, nombres):
+    sur = names(resolver, nombres, "FARO SAN PEDRO A LATITUD 60 GDS SUR")
+    assert {"Tortel", "Natales", "Cabo de Hornos"} <= sur and not sur & {"Antártica", "Cisnes"}
+    assert "Cabo de Hornos" in names(resolver, nombres, "GOLFO TRINIDAD A LATITUD 56 GDS SUR")
+    assert names(resolver, nombres, "BAHIA FILDES Y BAHIA CHILE") == {"Antártica"}
+    assert names(resolver, nombres, "PASO TAMAR") == {"Río Verde"}
+    assert names(resolver, nombres, "SECTOR GOLFO DE PENAS") == {"Tortel"}
+    assert names(resolver, nombres, "ISLA GUAMBLIN HASTA GOLFO DE PENAS")
+    assert "Valdivia" not in names(resolver, nombres, "SENO RELONCAVI A CANAL MORALEDA")
+    assert {"Corral", "Ancud"} <= names(resolver, nombres, "CORRAL A ACCESO OCEANICO CANAL CHACAO")
+
+
+def test_la_comuna_de_cada_extremo_entra(resolver, nombres):
+    n = names(resolver, nombres, "Chañaral hasta Faro Corona y Arch. Juan Fernández")
+    assert {"Chañaral", "Ancud", "Juan Fernández"} <= n and "Quellón" not in n
+    assert "Casablanca" in names(resolver, nombres, "LOS VILOS A QUINTAY")
+    assert "Casablanca" in names(resolver, nombres, "PUNTA BOYERUCA A QUINTAY")
+
+
 def test_zona_desconocida_queda_sin_resolver(resolver):
     ids, unresolved = resolver.resolve("CABO INVENTADO A CORRAL")
     assert not ids and unresolved == ["cabo inventado a corral"]

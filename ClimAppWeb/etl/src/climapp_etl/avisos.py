@@ -32,10 +32,15 @@ LANDMARKS = {
     "punta lengua de vaca": (-30.24, -71.63),
     "punta curaumilla": (-33.10, -71.74),
     "punta topocalma": (-34.13, -72.00),
+    "boyeruca": (-34.69, -72.06),
     "punta lavapie": (-37.15, -73.58),
     "golfo de arauco": (-37.20, -73.30),
     "isla mocha": (-38.37, -73.90),
     "canal chacao": (-41.80, -73.50),
+    "acceso oceanico canal chacao": (-41.78, -73.88),
+    "corona": (-41.78, -73.88),                    # Faro / Punta Corona
+    "puluqui": (-41.80, -73.04),
+    "islas desertores": (-42.63, -73.03),
     "golfo coronados": (-41.75, -73.80),
     "seno de reloncavi": (-41.60, -72.60),
     "golfo de ancud": (-42.00, -73.00),
@@ -43,19 +48,26 @@ LANDMARKS = {
     "isla butachauques": (-42.27, -73.10),
     "golfo corcovado": (-43.40, -73.30),
     "boca del guafo": (-43.60, -74.00),
+    "guafo": (-43.60, -74.00),                     # Faro / Isla Guafo
+    "guamblin": (-44.85, -75.10),
     "canal moraleda": (-45.00, -73.50),
     "moraleda": (-45.00, -73.50),
     "bahia anna pink": (-45.80, -74.70),
     "peninsula de taitao": (-46.50, -75.00),
     "golfo de penas": (-47.40, -74.70),
     "faro san pedro": (-47.72, -74.92),
+    "golfo trinidad": (-49.90, -75.45),
     "faro evangelistas": (-52.40, -75.10),
     "estrecho de magallanes": (-53.50, -70.50),
     "bahia de punta arenas": (-53.16, -70.90),
     "puerto harris": (-53.80, -70.40),
     "canal beagle": (-54.90, -68.50),
 }
-ALIASES = {"rapa nui": "isla de pascua", "archipielago juan fernandez": "juan fernandez"}
+ALIASES = {"rapa nui": "isla de pascua", "archipielago juan fernandez": "juan fernandez",
+           "seno reloncavi": "seno de reloncavi",
+           "quintay": "casablanca",                # caleta de esa comuna
+           "paso tamar": "rio verde",              # boca occidental del Estrecho: comuna de Río Verde
+           "peninsula antartica": "antartica", "bahia fildes": "antartica", "bahia chile": "antartica"}
 
 # Orden de las regiones de norte a sur (para tramos entre regiones).
 REGIONS = {
@@ -64,8 +76,9 @@ REGIONS = {
     "araucania": "09", "la araucania": "09", "los rios": "14", "los lagos": "10", "aysen": "11",
     "magallanes": "12",
 }
-CONTINENTAL_MIN_LON = -76.0     # excluye Isla de Pascua y Juan Fernández de los tramos
-NEAREST_MAX_KM = 80.0
+CONTINENTAL_MIN_LON = -76.0     # excluye Isla de Pascua y Juan Fernández de los tramos y regiones
+CONTINENTAL_MIN_LAT = -57.0     # excluye la Antártica (tiene sus propios avisos)
+NEAREST_MAX_KM = 110.0          # Golfo de Penas → Tortel: 100 km
 LAT_MARGIN = 0.05
 
 
@@ -156,8 +169,18 @@ class ZoneResolver:
         self.coastal = coastal
         self.by_name = {normalize(c.nombre): c for c in coastal}
 
+    def _continental(self, c: Comuna) -> bool:
+        return c.lon > CONTINENTAL_MIN_LON and c.lat > CONTINENTAL_MIN_LAT
+
     def _place(self, name: str):
         """('punto', lat, lon) | ('region', region_id) | None."""
+        name = re.sub(r"^(sector|aguas interiores) ", "", name)
+        # "latitud 60 gds sur": límite sur de las zonas oceánicas.
+        if m := re.fullmatch(r"latitud (\d{2})( gds| grados)?( sur| s)?", name):
+            return ("punto", -float(m[1]), -75.0)
+        # "región de Valparaíso" es la región, no la comuna del mismo nombre.
+        if m := re.fullmatch(r"(?:la )?region (?:del |de )?(.+)", name):
+            return ("region", REGIONS[m[1]]) if m[1] in REGIONS else None
         name = ALIASES.get(name, name)
         candidates = [name] + [re.sub(rf"^{p} ", "", name) for p in
                                ("faro", "puerto", "bahia de", "bahia", "isla", "caleta", "punta", "archipielago")]
@@ -175,8 +198,14 @@ class ZoneResolver:
     def _lat_range(self, place) -> tuple[float, float]:
         if place[0] == "punto":
             return place[1], place[1]
-        lats = [c.lat for c in self.coastal if c.region_id == place[1] and c.lon > CONTINENTAL_MIN_LON]
+        lats = [c.lat for c in self.coastal if c.region_id == place[1] and self._continental(c)]
         return min(lats), max(lats)
+
+    def _nearest(self, place) -> Comuna | None:
+        """Comuna costera más cercana a un punto, si está a ≤ NEAREST_MAX_KM."""
+        _, lat, lon = place
+        nearest = min(self.coastal, key=lambda c: _km(lat, lon, c.lat, c.lon))
+        return nearest if _km(lat, lon, nearest.lat, nearest.lon) <= NEAREST_MAX_KM else None
 
     def resolve(self, zona: str) -> tuple[set[int], list[str]]:
         ids: set[int] = set()
@@ -194,13 +223,15 @@ class ZoneResolver:
                 ranges = [self._lat_range(p) for p in places]
                 lo = min(r[0] for r in ranges) - LAT_MARGIN
                 hi = max(r[1] for r in ranges) + LAT_MARGIN
-                ids |= {c.id for c in self.coastal if lo <= c.lat <= hi and c.lon > CONTINENTAL_MIN_LON}
+                ids |= {c.id for c in self.coastal if lo <= c.lat <= hi and self._continental(c)}
+                # La comuna de cada extremo, aunque su cabecera quede fuera del tramo (Faro Corona → Ancud).
+                extremos = [self._nearest(p) for p in places if p[0] == "punto"]
+                ids |= {c.id for c in extremos if c and self._continental(c)}
             elif places[0][0] == "region":
-                ids |= {c.id for c in self.coastal if c.region_id == places[0][1]}
+                ids |= {c.id for c in self.coastal if c.region_id == places[0][1] and self._continental(c)}
             else:
-                _, lat, lon = places[0]
-                nearest = min(self.coastal, key=lambda c: _km(lat, lon, c.lat, c.lon))
-                if _km(lat, lon, nearest.lat, nearest.lon) <= NEAREST_MAX_KM:
+                nearest = self._nearest(places[0])
+                if nearest:
                     ids.add(nearest.id)
                 else:
                     unresolved.append(part)

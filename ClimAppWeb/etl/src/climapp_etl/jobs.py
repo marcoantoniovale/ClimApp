@@ -288,7 +288,7 @@ def warnings(conn: psycopg.Connection) -> None:
     """Avisos vigentes de la Armada → marine_warnings (+ comunas). Cierra los que ya no aparecen."""
     with track_run(conn, "armada_avisos") as run:
         coastal = [avisos.Comuna(*r) for r in conn.execute(
-            "select id, nombre, region_id, lat, lon from locations where es_costera")]
+            "select id, nombre, region_id, lat, lon from locations where es_costera and tipo = 'comuna'")]
         known = {r[0] for r in conn.execute("select id from marine_warnings")}
         vigentes = avisos.fetch_vigentes(coastal, known)
 

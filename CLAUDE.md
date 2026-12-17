@@ -468,6 +468,12 @@ Costo objetivo MVP: ~1,5–10 USD/mes.
 - **Séptimo día completo** (`FORECAST_DAYS` 8; le faltaban 3 horas). Sin costo de cuota (ICON 14 variables, ECMWF 10; punto de rocío calculado).
 - Scripts nuevos: [evaluar_archivo.py](ClimAppWeb/etl/scripts/evaluar_archivo.py) (modelos, Yr y ClimApp contra las estaciones) y [evaluar_nubosidad.py](ClimAppWeb/etl/scripts/evaluar_nubosidad.py) (METAR).
 - Pruebas: ETL 125, web 46; corrida en seco con datos en vivo en 8 ciudades. Sin migraciones.
+- Aplicado en producción (autorizado por el usuario): PR #65 fusionado; `pronostico`, `correccion` y `precalculo` ejecutados en Actions; 427 ubicaciones publicadas, séptimo día con 24 horas, `/api/health` OK.
+
+### 2026-12-17 — rama `fix/avisos-zonas`
+- **56 de los 102 avisos de la Armada desde fines de septiembre quedaban sin asignar a comunas en todo o en parte** (p. ej. "Taltal a Punta Boyeruca", vigente, por viento): aparecían en `/avisos`, pero no en las páginas de sus comunas. Quedaban como `parcial` en `ingestion_runs`, sin alerta.
+- [avisos.py](ClimAppWeb/etl/src/climapp_etl/avisos.py): entiende "Región de/del …" (la región, no la comuna homónima), "latitud 60 gds sur", "sector", "aguas interiores" y lugares nuevos (Boyeruca, Guamblin, Guafo, Golfo Trinidad, Faro Corona, acceso oceánico del Chacao, Puluqui, islas Desertores, Paso Tamar, Quintay, zonas antárticas; coordenadas de OpenStreetMap). Los tramos incluyen la comuna de cada extremo aunque su cabecera quede fuera (Faro Corona → Ancud). Las regiones y los tramos no incluyen la Antártica ni las islas oceánicas. Solo se asignan comunas, no puertos (la web usa la comuna del puerto).
+- Verificado con las 57 zonas históricas: quedan 2 sin resolver (títulos sin zona) y ninguna zona que ya se entendía pierde comunas. Pruebas ETL 129.
 
 ---
 
@@ -524,7 +530,10 @@ Propuestas en [docs/fase1-mapeo-requisitos.md §6](docs/fase1-mapeo-requisitos.m
 - [ ] Lluvia y neblina (§10–§12; recalibrada el 2026-11-28): repetir en verano (lluvias del altiplano, dic–mar) e invierno con `etl/scripts/evaluar_lluvia.py` + `evaluacion_lluvia/` (README); revisar `PROB_CALIBRACION`, `LLUVIA_MM` (0,5 mm), `PROB_HORA_MIN`, `CHUBASCOS_PROB` y `NEBLINA_HR` (93 %). La neblina no es evaluable sin METAR guardados. Vigilar errores 429 de Open-Meteo con UKMO/JMA.
 - [ ] Revisar la validación fuera de muestra (`algoritmo_validacion`, desde el 2026-11-28) antes de la próxima recalibración de temperatura.
 - [x] **Ícono de neblina según su densidad** (2026-11-28, §13). Pendiente: revisar en invierno (temporada de niebla costera) con `evaluar_neblina.py`.
-- [ ] Tras fusionar `feature/comparacion-yr-meteored`: ejecutar en Actions `pronostico`, `correccion` y `precalculo` (hasta entonces las filas guardadas traen la nubosidad total de ICON) y revisar una comuna.
+- [x] PR #65 (nubosidad, viento y hora del sesgo) aplicado y verificado en producción (2026-12-17).
+- [ ] Tras fusionar `fix/avisos-zonas`: ejecutar `avisos` en Actions y verificar el aviso vigente en una comuna del tramo.
+- [ ] Avisos: `/api/health` no detecta zonas sin resolver (quedan como `parcial` en `ingestion_runs`); evaluar que `vigilancia.yml` avise cuando un aviso vigente no tenga comunas.
+- [ ] Tamaño de la base: 244 → 274 MB al guardar 8 días de pronóstico (`forecast_current` 87 → 117 MB, parte es espacio por reutilizar tras varias descargas seguidas); volver a medir en unos días (límite 500 MB).
 - [ ] Cuota diaria de Open-Meteo: rechazos 429 el 2026-11-22 y el 2026-12-14; si se repiten, espaciar `localidades_perfil`.
 - [ ] La validación diaria aprende y mide con el mismo rótulo de hora: para comparar cambios del sesgo usar `scripts/evaluar_archivo.py`.
 - [ ] Opcional: Vercel Speed Insights (velocidad real en celulares).
