@@ -470,6 +470,11 @@ Costo objetivo MVP: ~1,5–10 USD/mes.
 - Pruebas: ETL 125, web 46; corrida en seco con datos en vivo en 8 ciudades. Sin migraciones.
 - Aplicado en producción (autorizado por el usuario): PR #65 fusionado; `pronostico`, `correccion` y `precalculo` ejecutados en Actions; 427 ubicaciones publicadas, séptimo día con 24 horas, `/api/health` OK.
 
+### 2026-12-17 — rama `fix/avisos-zonas`
+- **56 de los 102 avisos de la Armada desde fines de septiembre quedaban sin asignar a comunas en todo o en parte** (p. ej. "Taltal a Punta Boyeruca", vigente, por viento): aparecían en `/avisos`, pero no en las páginas de sus comunas. Quedaban como `parcial` en `ingestion_runs`, sin alerta.
+- [avisos.py](ClimAppWeb/etl/src/climapp_etl/avisos.py): entiende "Región de/del …" (la región, no la comuna homónima), "latitud 60 gds sur", "sector", "aguas interiores" y lugares nuevos (Boyeruca, Guamblin, Guafo, Golfo Trinidad, Faro Corona, acceso oceánico del Chacao, Puluqui, islas Desertores, Paso Tamar, Quintay, zonas antárticas; coordenadas de OpenStreetMap). Los tramos incluyen la comuna de cada extremo aunque su cabecera quede fuera (Faro Corona → Ancud). Las regiones y los tramos no incluyen la Antártica ni las islas oceánicas. Solo se asignan comunas, no puertos (la web usa la comuna del puerto).
+- Verificado con las 57 zonas históricas: quedan 2 sin resolver (títulos sin zona) y ninguna zona que ya se entendía pierde comunas. Pruebas ETL 129.
+
 ---
 
 ## 8. Pendientes
@@ -526,7 +531,8 @@ Propuestas en [docs/fase1-mapeo-requisitos.md §6](docs/fase1-mapeo-requisitos.m
 - [ ] Revisar la validación fuera de muestra (`algoritmo_validacion`, desde el 2026-11-28) antes de la próxima recalibración de temperatura.
 - [x] **Ícono de neblina según su densidad** (2026-11-28, §13). Pendiente: revisar en invierno (temporada de niebla costera) con `evaluar_neblina.py`.
 - [x] PR #65 (nubosidad, viento y hora del sesgo) aplicado y verificado en producción (2026-12-17).
-- [ ] Avisos: ampliar `LANDMARKS` con la zona "Taltal a Punta Boyeruca" (sin resolver el 2026-12-17: ese aviso no se asigna a comunas).
+- [ ] Tras fusionar `fix/avisos-zonas`: ejecutar `avisos` en Actions y verificar el aviso vigente en una comuna del tramo.
+- [ ] Avisos: `/api/health` no detecta zonas sin resolver (quedan como `parcial` en `ingestion_runs`); evaluar que `vigilancia.yml` avise cuando un aviso vigente no tenga comunas.
 - [ ] Tamaño de la base: 244 → 274 MB al guardar 8 días de pronóstico (`forecast_current` 87 → 117 MB, parte es espacio por reutilizar tras varias descargas seguidas); volver a medir en unos días (límite 500 MB).
 - [ ] Cuota diaria de Open-Meteo: rechazos 429 el 2026-11-22 y el 2026-12-14; si se repiten, espaciar `localidades_perfil`.
 - [ ] La validación diaria aprende y mide con el mismo rótulo de hora: para comparar cambios del sesgo usar `scripts/evaluar_archivo.py`.
