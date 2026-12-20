@@ -475,6 +475,14 @@ Costo objetivo MVP: ~1,5–10 USD/mes.
 - [avisos.py](ClimAppWeb/etl/src/climapp_etl/avisos.py): entiende "Región de/del …" (la región, no la comuna homónima), "latitud 60 gds sur", "sector", "aguas interiores" y lugares nuevos (Boyeruca, Guamblin, Guafo, Golfo Trinidad, Faro Corona, acceso oceánico del Chacao, Puluqui, islas Desertores, Paso Tamar, Quintay, zonas antárticas; coordenadas de OpenStreetMap). Los tramos incluyen la comuna de cada extremo aunque su cabecera quede fuera (Faro Corona → Ancud). Las regiones y los tramos no incluyen la Antártica ni las islas oceánicas. Solo se asignan comunas, no puertos (la web usa la comuna del puerto).
 - Verificado con las 57 zonas históricas: quedan 2 sin resolver (títulos sin zona) y ninguna zona que ya se entendía pierde comunas. Pruebas ETL 129.
 
+### 2026-12-20 — rama `ccr-4fc20060-hdky4r` (mapa)
+- Pedido del usuario: mapa con los lugares cercanos, su pronóstico de hoy y la última temperatura, según el zoom y centrado en la ubicación elegida o actual; al tocar un lugar se actualiza la información. Maqueta aprobada por el usuario.
+- ETL ([mapa.py](ClimAppWeb/etl/src/climapp_etl/mapa.py), `jobs._publicar_mapa` dentro del job `localidades`, cada hora): clave `mapa` solo en el respaldo de GitHub (`SOLO_RESPALDO`, no en Upstash): 3.989 puntos (346 comunas, 44 puertos, 3.599 localidades) con la temperatura de la hora actual y las 6 siguientes (localidades = comuna + su desfase, como `lugar.ts`), cielo, neblina, resumen de hoy y anomalía del momento; ~660 KB (~160 KB comprimido). Los JSON de comunas y puertos se leen de `location_snapshots` extrayendo en SQL solo las horas y el día necesarios.
+- Web: `/mapa` ([MapaVista.tsx](ClimAppWeb/web/src/components/mapa/MapaVista.tsx), [MapaLeaflet.tsx](ClimAppWeb/web/src/components/mapa/MapaLeaflet.tsx), [FichaLugar.tsx](ClimAppWeb/web/src/components/mapa/FichaLugar.tsx)) con Leaflet; `/api/mapa`; [lib/mapa.ts](ClimAppWeb/web/src/lib/mapa.ts): temperatura del marcador con la misma fórmula que "Ahora" (`estimacionActual`), comunas siempre, puertos desde zoom 10 y localidades desde zoom 11, marcadores que se tapan se ocultan (prioridad: elegido, comunas, puertos, localidades). Al tocar un marcador, la ficha "Ahora" del lugar se carga abajo y la dirección cambia (`/mapa?en=<ruta>`). Botón de mi ubicación (punto azul; sin pedir permiso al abrir). Pestañas "Pronóstico | Mapa" en todas las vistas de pronóstico y "Mapa" en la navegación.
+- Mapa base: **OpenStreetMap** (sin clave; política de uso liviano con atribución); en el tema oscuro, filtro CSS sobre los mosaicos. **CARTO pide clave** (mosaicos "API KEY REQUIRED"), se descartó.
+- Casilla de viento de "Ahora": unidad más pequeña y sin cortes ("↗ 10 km/h").
+- Pruebas: ETL 132, web 52 (`tsconfig`: `allowImportingTsExtensions` para probar `lib/mapa.ts`); precálculo en seco con datos reales (GitHub Actions, transacción deshecha) y web local con capturas en claro y oscuro (zoom cercano y regional, selección de un marcador).
+
 ---
 
 ## 8. Pendientes
@@ -537,6 +545,8 @@ Propuestas en [docs/fase1-mapeo-requisitos.md §6](docs/fase1-mapeo-requisitos.m
 - [ ] Cuota diaria de Open-Meteo: rechazos 429 el 2026-11-22 y el 2026-12-14; si se repiten, espaciar `localidades_perfil`.
 - [ ] La validación diaria aprende y mide con el mismo rótulo de hora: para comparar cambios del sesgo usar `scripts/evaluar_archivo.py`.
 - [ ] Opcional: Vercel Speed Insights (velocidad real en celulares).
+- [ ] **Mapa**: tras fusionar, ejecutar `localidades` en Actions y verificar `/api/mapa` y `/mapa` en producción (celular). Los mosaicos de OpenStreetMap son para uso liviano: si crecen las visitas, pasar a un proveedor con cuota gratuita (p. ej. Stadia Maps con autorización por dominio o MapTiler con clave) — requiere cuenta del usuario.
+- [ ] Mapa: evaluar capas de viento y lluvia (RF05.4) sobre el mismo mapa.
 - [ ] **Upstash** (2026-10-29): el usuario sigue en el plan gratuito; mientras esté bloqueado la web lee el respaldo de GitHub (etiqueta `datos`). Tras el reinicio mensual, revisar en la consola de Upstash el uso diario (comandos y transferencia); esperado ~300 comandos y ~75 MB al día de escrituras más las lecturas de la web. Desde el 2026-10-29 los pronósticos por ubicación se leen de GitHub; si aun así se acerca al límite, subir el `revalidate` de las páginas (hoy 10 min).
 - [ ] Tras el reinicio de Upstash: verificar que `respaldo_publicado` escribe la clave `respaldo` y que la web lee `loc` desde el commit (no desde la etiqueta).
 - [ ] Respaldo `datos`: revisar de vez en cuando el tamaño del repositorio (los commits sin padre dejan objetos sueltos hasta que GitHub los limpia).

@@ -87,6 +87,9 @@ body {
   background: var(--color-climapp-bg);
   font-family: inherit;
 }
+.cm-oscuro .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85) saturate(0.6);
+}
 .cm-icono {
   background: none;
   border: 0;

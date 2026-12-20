@@ -1,7 +1,8 @@
 "use client";
 
 // Mapa (Leaflet) con los marcadores del pronóstico. Solo en el navegador (MapaVista lo carga con ssr: false).
-// Mapa base: CARTO (OpenStreetMap), claro u oscuro según el tema de la app.
+// Mapa base: OpenStreetMap (sin clave; política de uso liviano con atribución). En el tema oscuro los mosaicos
+// se oscurecen con un filtro CSS (.cm-oscuro en globals.css). CARTO exige clave desde 2026.
 import "leaflet/dist/leaflet.css";
 
 import L from "leaflet";
@@ -15,13 +16,10 @@ import {
 
 import WeatherIcon from "../WeatherIcon";
 
-const TEMAS = {
-  oscuro: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-  claro: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-};
-const ATRIBUCION = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · © <a href="https://carto.com/attributions">CARTO</a>';
+const MOSAICOS = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const ATRIBUCION = '© <a href="https://www.openstreetmap.org/copyright">colaboradores de OpenStreetMap</a>';
 
-function temaActual(): keyof typeof TEMAS {
+function temaActual(): "claro" | "oscuro" {
   const elegido = document.documentElement.dataset.theme;
   if (elegido) return elegido === "light" ? "claro" : "oscuro";
   return window.matchMedia("(prefers-color-scheme: light)").matches ? "claro" : "oscuro";
@@ -81,7 +79,8 @@ export default function MapaLeaflet({ puntos, horas, tau, ahora, seleccionado, v
       .setView(vista.centro, vista.zoom);
     m.attributionControl.setPrefix(false);
     L.control.zoom({ position: "topright", zoomInText: "+", zoomOutText: "−" }).addTo(m);
-    fondo.current = L.tileLayer(TEMAS[temaActual()], { attribution: ATRIBUCION, subdomains: "abcd", maxZoom: 19, detectRetina: true }).addTo(m);
+    fondo.current = L.tileLayer(MOSAICOS, { attribution: ATRIBUCION, maxZoom: 19 }).addTo(m);
+    div.current.classList.toggle("cm-oscuro", temaActual() === "oscuro");
     capa.current = L.layerGroup().addTo(m);
     mapa.current = m;
 
@@ -114,7 +113,7 @@ export default function MapaLeaflet({ puntos, horas, tau, ahora, seleccionado, v
     };
     m.on("moveend zoomend", () => dibujar.current());
 
-    const cambiarTema = () => fondo.current?.setUrl(TEMAS[temaActual()]);
+    const cambiarTema = () => div.current?.classList.toggle("cm-oscuro", temaActual() === "oscuro");
     const mq = window.matchMedia("(prefers-color-scheme: light)");
     window.addEventListener("climapp:tema", cambiarTema);
     mq.addEventListener("change", cambiarTema);
