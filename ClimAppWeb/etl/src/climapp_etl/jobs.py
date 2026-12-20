@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 import psycopg
 from psycopg.types.json import Jsonb
 
-from . import (armada, avisos, correccion, dmc_obs, dmc_pasos, geo, localidades, metno, open_meteo, redis, sinca,
+from . import (armada, avisos, correccion, dmc_obs, dmc_pasos, geo, localidades, mapa, metno, open_meteo, redis, sinca,
                snapshot, web)
 from .db import last_attempt, last_success, track_run
 
@@ -980,12 +980,52 @@ def localities(conn: psycopg.Connection) -> None:
         tau = validacion.get("tau_h") or correccion.TAU_H
         publicadas = redis.publish({f"lugares:{s}": {"generado": generado, "tau_h": tau, "lugares": lugares}
                                     for s, lugares in por_comuna.items()})
+        puntos = _publicar_mapa(conn, por_comuna, anomalias, tau)
+        run.detalle.append(f"mapa: {puntos} puntos")
         run.filas = sum(len(v) for v in por_comuna.values())
         con_perfil = sum(1 for l in catalogo if localidades.clave(l) in perfiles)
         run.detalle.append(f"{run.filas} localidades en {len(por_comuna)} comunas ({con_perfil} con perfil propio); "
                            f"redis={publicadas}")
         log.info("localidades: %d en %d comunas, %d con perfil propio, redis=%d",
                  run.filas, len(por_comuna), con_perfil, publicadas)
+
+
+def _publicar_mapa(conn: psycopg.Connection, por_comuna: dict[str, dict], anomalias: list[dict], tau: float) -> int:
+    """Clave `mapa` (pestaña "Mapa" de la web, ver mapa.py): comunas y puertos desde su JSON precalculado
+    (solo las horas y el día que hacen falta, extraídos en la base) y localidades con su desfase."""
+    now = datetime.now(timezone.utc)
+    inicio = now.replace(minute=0, second=0, microsecond=0)
+    horas = [snapshot._iso_local(inicio + timedelta(hours=i)) for i in range(mapa.HORAS_MAPA)]
+    hoy = now.astimezone(snapshot.CHILE).date().isoformat()
+    filas = conn.execute("""
+        select l.slug, l.tipo, l.nombre, l.lat, l.lon, l.es_costera, l.elevacion_m, c.slug,
+               (select jsonb_agg(jsonb_build_array(h->>'hora', h->'temperatura', h->'estado_cielo', h->'neblina'))
+                  from jsonb_array_elements(s.payload->'horas') h
+                  where (h->>'hora' >= %(desde)s and h->>'hora' <= %(hasta)s) or left(h->>'hora', 10) = %(hoy)s),
+               (select d from jsonb_array_elements(s.payload->'dias') d where d->>'fecha' = %(hoy)s)
+        from locations l join location_snapshots s on s.location_id = l.id
+        left join locations c on c.id = l.comuna_id
+        where l.tipo in ('comuna', 'puerto')""", {"desde": horas[0], "hasta": horas[-1], "hoy": hoy}).fetchall()
+    puntos, bases, extremos = [], {}, {}
+    for slug, tipo, nombre, lat, lon, costera, elevacion, comuna, horas_json, dia in filas:
+        curva = {h[0]: (h[1], h[2], h[3]) for h in horas_json or []}
+        p = mapa.punto_base(slug, nombre, "c" if tipo == "comuna" else "p", lat, lon, comuna or "", horas, curva, dia,
+                            _anomalia_en(lat, lon, elevacion, costera, anomalias))
+        puntos.append(p)
+        if tipo == "comuna":
+            bases[slug] = p
+            del_dia = [(h, v[0]) for h, v in curva.items() if h[:10] == hoy and v[0] is not None]
+            extremos[slug] = (max(del_dia, key=lambda x: x[1])[0] if del_dia else None,
+                              min(del_dia, key=lambda x: x[1])[0] if del_dia else None)
+    for comuna, lugares in por_comuna.items():
+        base = bases.get(comuna)
+        if base is None:
+            continue
+        hmax, hmin = extremos[comuna]
+        puntos += [mapa.punto_localidad(s, l, comuna, base, horas, hmax, hmin) for s, l in lugares.items()]
+    redis.publish({"mapa": {"generado": snapshot._iso_local(now), "tau_h": tau, "horas": horas, "puntos": puntos}})
+    log.info("mapa: %d puntos", len(puntos))
+    return len(puntos)
 
 
 def corrections(conn: psycopg.Connection) -> None:

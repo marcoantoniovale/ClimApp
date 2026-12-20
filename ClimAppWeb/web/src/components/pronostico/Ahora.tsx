@@ -112,7 +112,8 @@ export default function Ahora({
       {ahora && (
         <dl className="mt-4 grid grid-cols-3 gap-2 text-sm sm:grid-cols-6">
           <Casilla titulo="Sensación" valor={grados(sensacion)} detalle={comparaSensacion(sensacion, temperatura)} />
-          <Casilla titulo="Viento" valor={<><Flecha desde={ahora.viento_dir} />{viento.valor(ahora.viento)} {viento.unidad}</>}
+          <Casilla titulo="Viento"
+            valor={<span className="whitespace-nowrap"><Flecha desde={ahora.viento_dir} /> {viento.valor(ahora.viento)} <span className="text-xs font-normal">{viento.unidad}</span></span>}
             detalle={`${cardinal(ahora.viento_dir)}${ahora.rafaga != null ? ` · ráf. ${viento.valor(ahora.rafaga)}` : ""}`} />
           <Casilla titulo="Lluvia" valor={`${ahora.precip_prob ?? "–"} %`}
             detalle={medida?.lloviendo ? `${mm(medida.medida.mm_1h)} medidos`
