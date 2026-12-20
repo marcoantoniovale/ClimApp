@@ -48,7 +48,7 @@ PREFIX = "climapp:v1"
 COMPRIMIR_DESDE = 2048          # bytes de JSON
 LOTE_BYTES = 700_000            # por MSET (Upstash limita el tamaño de cada petición)
 
-SOLO_RESPALDO = ("loc:", "lugares:")
+SOLO_RESPALDO = ("loc:", "lugares:", "mapa")   # mapa: pestaña "Mapa" (~0,6 MB, cada hora)
 
 log = logging.getLogger(__name__)
 USO = {"comandos": 0, "bytes": 0}

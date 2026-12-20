@@ -1,0 +1,47 @@
+# TEMPORAL: prueba en seco del job localidades con la clave `mapa` (transacción que se deshace, sin Upstash).
+# Deja los JSON en la rama eval/mapa-datos para probar la web local. Se elimina antes de fusionar.
+name: Prueba mapa (temporal)
+on:
+  push:
+    branches: [ccr-4fc20060-hdky4r]
+    paths: [.github/workflows/prueba-mapa.yml, ClimAppWeb/etl/src/climapp_etl/mapa.py]
+permissions:
+  contents: write
+jobs:
+  prueba:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ClimAppWeb/etl
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ClimAppWeb/etl/pyproject.toml
+      - name: Instalar ETL
+        run: pip install -e .
+      - name: Localidades y mapa en seco
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          CLIMAPP_RESPALDO_DIR: ${{ runner.temp }}/prueba
+        run: |
+          python - <<'EOF'
+          import logging
+          logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+          from climapp_etl import db, jobs
+          conn = db.connect()
+          with conn.transaction(force_rollback=True):
+              jobs.localities(conn)
+              jobs.snapshots(conn)   # loc/*.json actuales, para la web local
+          EOF
+          ls -la "$RUNNER_TEMP/prueba" | head; du -sh "$RUNNER_TEMP/prueba/mapa.json"; gzip -c "$RUNNER_TEMP/prueba/mapa.json" | wc -c
+      - name: Publicar en la rama eval/mapa-datos
+        run: |
+          cd "$RUNNER_TEMP/prueba"
+          git init -q -b eval/mapa-datos
+          git add .
+          git -c user.name="climapp-bot" -c user.email="climapp-bot@users.noreply.github.com" commit -qm "Prueba del mapa"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" eval/mapa-datos
