@@ -11,6 +11,7 @@ import { salidaPuesta } from "@/lib/sol";
 
 import MarineForecast from "../weather/MarineForecast";
 import WarningList from "../weather/WarningList";
+import Pestanas, { rutaDeUbicacion } from "../mapa/Pestanas";
 import Ahora from "./Ahora";
 import Dias from "./Dias";
 import Horas from "./Horas";
@@ -46,6 +47,8 @@ export default function Pronostico({ p: recibido, etiqueta }: { p: PronosticoCon
   return (
     <VientoEnNudos activo={puerto}>
     <div className="space-y-4">
+      <Pestanas activa="pronostico" pronostico={rutaDeUbicacion(p.ubicacion)}
+        mapa={`/mapa?en=${encodeURIComponent(rutaDeUbicacion(p.ubicacion))}`} />
       <Ahora nombre={p.ubicacion.nombre} region={p.ubicacion.region} comuna={p.ubicacion.comuna?.nombre} etiqueta={etiqueta}
         ahora={ahora} horas={base} hoy={hoy} observacion={p.observacion} ancla={p.ancla} lluvia={p.lluvia} proxima={p.proxima_lluvia} />
 
