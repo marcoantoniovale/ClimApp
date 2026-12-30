@@ -15,8 +15,8 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
- * Renueva el widget: toma la posición (o la última conocida), pide el resumen a ClimApp, descarga el
- * ícono y vuelve a dibujar todos los widgets. Si falla, quedan los últimos datos con la hora en que llegaron.
+ * Renueva el widget: toma la posición (o la última conocida), pide el resumen a ClimApp, descarga los
+ * íconos y vuelve a dibujar todos los widgets. Si falla, quedan los últimos datos con la hora en que llegaron.
  */
 class ActualizarWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
@@ -29,7 +29,7 @@ class ActualizarWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
         if (pos != null) {
             try {
                 val json = Api.widget(pos.first, pos.second)
-                Api.icono(ctx, json.optString("icono"))
+                Pintor.descargarIconos(ctx, json)
                 Almacen.guardarDatos(ctx, json)
                 Log.i(TAG, "ok: ${json.optString("titulo")} ${json.optString("temperatura_texto")}")
             } catch (e: ErrorApi) {

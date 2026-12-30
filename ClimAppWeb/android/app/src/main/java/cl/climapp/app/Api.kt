@@ -43,17 +43,24 @@ object Api {
         }
     }
 
+    /** Tamaño (px) del ícono principal y de los de la franja de horas. */
+    const val ICONO_PX = 144
+    const val ICONO_HORA_PX = 72
+
+    private fun conTamano(url: String, px: Int) = "$url${if (url.contains('?')) "&" else "?"}s=$px"
+    private fun archivoIcono(ctx: Context, url: String) =
+        File(ctx.cacheDir, "icono-${MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }}.png")
+
     /** PNG del estado del cielo, guardado en la caché (cada combinación de cielo se descarga una vez). */
-    fun icono(ctx: Context, url: String?): Bitmap? {
+    fun icono(ctx: Context, url: String?, px: Int = ICONO_PX): Bitmap? {
         if (url.isNullOrBlank()) return null
-        val conTamano = "$url${if (url.contains('?')) "&" else "?"}s=144"
-        val nombre = MessageDigest.getInstance("SHA-1").digest(conTamano.toByteArray()).joinToString("") { "%02x".format(it) }
-        val archivo = File(ctx.cacheDir, "icono-$nombre.png")
+        val conTamano = conTamano(url, px)
+        val archivo = archivoIcono(ctx, conTamano)
         if (!archivo.exists()) {
             val con = abrir(conTamano)
             try {
                 if (con.responseCode != 200) return null
-                val temporal = File(ctx.cacheDir, "icono-$nombre.tmp")
+                val temporal = File(archivo.path.removeSuffix(".png") + ".tmp")
                 con.inputStream.use { entrada -> temporal.outputStream().use { entrada.copyTo(it) } }
                 temporal.renameTo(archivo)
             } finally {
@@ -64,11 +71,9 @@ object Api {
     }
 
     /** Ícono ya descargado (para volver a dibujar el widget sin red). */
-    fun iconoGuardado(ctx: Context, url: String?): Bitmap? {
+    fun iconoGuardado(ctx: Context, url: String?, px: Int = ICONO_PX): Bitmap? {
         if (url.isNullOrBlank()) return null
-        val conTamano = "$url${if (url.contains('?')) "&" else "?"}s=144"
-        val nombre = MessageDigest.getInstance("SHA-1").digest(conTamano.toByteArray()).joinToString("") { "%02x".format(it) }
-        val archivo = File(ctx.cacheDir, "icono-$nombre.png")
+        val archivo = archivoIcono(ctx, conTamano(url, px))
         return if (archivo.exists()) BitmapFactory.decodeFile(archivo.path) else null
     }
 }
