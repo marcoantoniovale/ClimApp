@@ -499,6 +499,12 @@ Costo objetivo MVP: ~1,5–10 USD/mes.
 - Secretos `ANDROID_KEYSTORE_B64` y `ANDROID_KEYSTORE_PASSWORD` creados desde el PC con `gh secret set` (a pedido del usuario), con la llave de la sesión del celular. Verificado antes: la contraseña abre la llave y su huella SHA-256 (`06:BF:DA:F4:…:8C:1D`) es la de `assetlinks.json`.
 - Flujo "Android" en `main`: publicada **`android-v1.0.6`** (`ClimApp.apk`, 507 KB), firmada con esa llave (verificado en el registro de `apksigner`); la descarga de `releases/latest/download/ClimApp.apk` responde 200.
 
+### 2026-12-30 — ramas `feature/widget-horas` (PR #71) y `feature/widget-app` (diseño del widget)
+- Reclamo del usuario: el widget dejaba mucho espacio sin usar (todo apilado arriba, letras fijas). Propuesta en imagen aprobada por el usuario.
+- Web (PR #71, en producción): `/api/widget` agrega `horas`: 5 horas cada 2 h desde la hora siguiente, con el ajuste de "Ahora" (`ajustarHoras`), ícono de día o de noche según la salida y puesta del sol, probabilidad de lluvia y `lluvia` (≥ 30 % o mm, como el hora a hora). Pruebas web 61.
+- Android: un diseño por tamaño (`Pintor.Tamano`, `RemoteViews` con mapa de tamaños en Android 12+): chico (hora, lugar, temperatura), compacto, 4×2 (hora y temperatura grandes, lugar con cielo y viento, franja de próximas horas abajo; el espacio libre se reparte) y 4×3 (+ viento, humedad, UV y luna). Tocar el lugar renueva. Íconos de las horas a 72 px y cada ícono leído una vez por dibujo (los diseños comparten los Bitmap).
+- Probado en un emulador Android 14 (flujo temporal, ya eliminado): 4×2 con datos de Loncura y la franja 17:00–01:00 (sol y luna), y agrandado a 4×3 con la fila de datos. El launcher del emulador a veces no responde recién encendido (no es la app).
+
 ---
 
 ## 8. Pendientes
@@ -565,6 +571,7 @@ Propuestas en [docs/fase1-mapeo-requisitos.md §6](docs/fase1-mapeo-requisitos.m
 - [ ] Mapa: evaluar capas de viento y lluvia (RF05.4) sobre el mismo mapa.
 - [x] App de Android: secretos de firma creados y primera versión publicada (`android-v1.0.6`, 2026-12-30). La llave (`climapp-android.p12` + `clave.txt`) está en Descargas del PC: guardarla en un lugar seguro fuera de GitHub (sin ella no se pueden publicar actualizaciones que se instalen sobre la versión actual).
 - [ ] **App de Android**: probar en el Samsung (permiso "todo el tiempo", batería sin restricciones, renovación cada 15 min, que la app abra sin barra de dirección). Opcional: Google Play (25 USD, AAB y declaración de ubicación en segundo plano).
+- [ ] Widget: revisar en el Samsung qué diseño elige en 4×2 (umbral 185 dp para la franja de horas; si queda el compacto, bajar el umbral en `Pintor.Tamano`) y cómo se ve con lluvia (% bajo cada hora).
 - [ ] Widget con KWGT ([docs/widget-kwgt.md](docs/widget-kwgt.md)): alternativa sin instalar la app.
 - [ ] **Upstash** (2026-10-29): el usuario sigue en el plan gratuito; mientras esté bloqueado la web lee el respaldo de GitHub (etiqueta `datos`). Tras el reinicio mensual, revisar en la consola de Upstash el uso diario (comandos y transferencia); esperado ~300 comandos y ~75 MB al día de escrituras más las lecturas de la web. Desde el 2026-10-29 los pronósticos por ubicación se leen de GitHub; si aun así se acerca al límite, subir el `revalidate` de las páginas (hoy 10 min).
 - [ ] Tras el reinicio de Upstash: verificar que `respaldo_publicado` escribe la clave `respaldo` y que la web lee `loc` desde el commit (no desde la etiqueta).

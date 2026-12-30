@@ -5,16 +5,26 @@ App de ClimApp con el widget **"El tiempo donde estás"**.
 - **La app** es la web (https://climapp-chile.vercel.app) a pantalla completa con el motor de Chrome
   (Trusted Web Activity, biblioteca `androidbrowserhelper`). Sin barra de dirección, porque la web publica
   `/.well-known/assetlinks.json` con la huella de la llave de firma.
-- **El widget** es nativo (`RemoteViews`, 4×2, redimensionable). Cada 15 minutos (WorkManager, el mínimo de
-  Android) toma la ubicación, llama a `GET /api/widget?lat=&lon=` (posición redondeada a ~1 km) y descarga el
-  ícono del cielo de `/api/widget/icono`. Al tocarlo abre la app en el lugar del widget; al tocar "↻ hora" lo
-  renueva al instante. Sin conexión mantiene los últimos datos con la hora en que llegaron.
+- **El widget** es nativo (`RemoteViews`, redimensionable). Cada 15 minutos (WorkManager, el mínimo de
+  Android) toma la ubicación, llama a `GET /api/widget?lat=&lon=` (posición redondeada a ~1 km) y descarga los
+  íconos del cielo de `/api/widget/icono` (el actual y los de las próximas horas). Al tocarlo abre la app en el
+  lugar del widget; al tocar el lugar lo renueva al instante. Sin conexión mantiene los últimos datos con la hora
+  en que llegaron.
+- **Un diseño por tamaño** (`Pintor.Tamano`; en Android 12 o más el sistema elige el que cabe al redimensionar,
+  antes se elige con el tamaño que informa el launcher):
+
+  | Diseño | Desde (dp) | Contenido |
+  |---|---|---|
+  | `widget_clima_chico` | — | Hora, lugar, ícono y temperatura |
+  | `widget_clima_compacto` | 240 × 110 | + fecha, máx./mín., sensación, cielo y viento |
+  | `widget_clima` (4×2) | 240 × 185 | + próximas 10 horas cada 2 h (con % de lluvia si corresponde) |
+  | `widget_clima_grande` (4×3) | 240 × 255 | + viento, humedad, índice UV y luna |
 
 | Archivo | Qué hace |
 |---|---|
 | `ClimaWidget.kt` | Proveedor del widget: programa la renovación y la cancela al quitar el último widget |
-| `ActualizarWorker.kt` | Tarea de WorkManager: ubicación → `/api/widget` → ícono → dibujar |
-| `Pintor.kt` | Arma el widget (`RemoteViews`) con el último resumen guardado |
+| `ActualizarWorker.kt` | Tarea de WorkManager: ubicación → `/api/widget` → íconos → dibujar |
+| `Pintor.kt` | Arma el widget (`RemoteViews`, un diseño por tamaño) con el último resumen guardado |
 | `Ubicacion.kt` | Permisos y posición (Fused Location, con respaldo del sistema) |
 | `Api.kt`, `Almacen.kt` | Llamadas a ClimApp y datos guardados en el teléfono |
 | `ConfigActivity.kt` | Permisos de ubicación ("Permitir todo el tiempo") y botón para agregar el widget |

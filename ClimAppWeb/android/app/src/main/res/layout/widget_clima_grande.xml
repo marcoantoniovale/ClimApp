@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget 4×3 o mayor: como el 4×2, con una fila de datos (viento, humedad, índice UV y luna). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/raiz" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/fondo_widget" android:orientation="vertical" android:padding="14dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:orientation="vertical">
+            <TextClock android:id="@+id/reloj" style="@style/WidgetGrande"
+                android:format12Hour="HH:mm" android:format24Hour="HH:mm" android:textSize="50sp" />
+            <TextClock android:id="@+id/fecha" style="@style/WidgetSecundario"
+                android:layout_marginTop="3dp" android:format12Hour="EEEE d 'de' MMMM"
+                android:format24Hour="EEEE d 'de' MMMM" android:textSize="13sp" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:gravity="end" android:orientation="vertical">
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:gravity="center_vertical" android:orientation="horizontal">
+                <ImageView android:id="@+id/icono" android:layout_width="54dp" android:layout_height="54dp"
+                    android:layout_marginEnd="2dp" android:contentDescription="@null" />
+                <TextView android:id="@+id/temperatura" style="@style/WidgetGrande" android:text="23,2°"
+                    android:textSize="46sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="2dp" android:orientation="horizontal">
+                <TextView android:id="@+id/maxima" style="@style/WidgetTexto" android:text="23°"
+                    android:textColor="@color/maxima" android:textSize="13sp" android:textStyle="bold" />
+                <TextView style="@style/WidgetSecundario" android:text=" / " android:textSize="13sp" />
+                <TextView android:id="@+id/minima" style="@style/WidgetTexto" android:text="13°"
+                    android:textColor="@color/minima" android:textSize="13sp" android:textStyle="bold" />
+                <TextView android:id="@+id/sensacion" style="@style/WidgetSecundario" android:text=" · Sens. 24°"
+                    android:textSize="13sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+    <LinearLayout android:id="@+id/fila_lugar" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <ImageView android:id="@+id/flecha" android:layout_width="13dp" android:layout_height="13dp"
+            android:layout_marginEnd="4dp" android:contentDescription="@null" android:src="@drawable/ic_ubicacion" />
+        <TextView android:id="@+id/lugar" style="@style/WidgetTexto" android:layout_width="0dp"
+            android:layout_weight="1" android:ellipsize="end" android:text="Loncura · Quintero"
+            android:textSize="15sp" android:textStyle="bold" />
+        <TextView android:id="@+id/detalle" style="@style/WidgetSecundario" android:layout_marginStart="6dp"
+            android:text="Despejado · ↗ 18 km/h" android:textSize="12sp" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:orientation="horizontal">
+        <LinearLayout style="@style/WidgetChip">
+            <TextView style="@style/WidgetSecundario" android:text="Viento" android:textSize="11sp" />
+            <TextView android:id="@+id/chip_viento" style="@style/WidgetTexto" android:layout_marginTop="2dp"
+                android:ellipsize="end" android:text="↗ 18–20" android:textSize="13sp" android:textStyle="bold" />
+        </LinearLayout>
+        <LinearLayout style="@style/WidgetChip" android:layout_marginStart="6dp">
+            <TextView style="@style/WidgetSecundario" android:text="Humedad" android:textSize="11sp" />
+            <TextView android:id="@+id/chip_humedad" style="@style/WidgetTexto" android:layout_marginTop="2dp"
+                android:ellipsize="end" android:text="56 %" android:textSize="13sp" android:textStyle="bold" />
+        </LinearLayout>
+        <LinearLayout style="@style/WidgetChip" android:layout_marginStart="6dp">
+            <TextView android:id="@+id/chip_uv_titulo" style="@style/WidgetSecundario" android:ellipsize="end"
+                android:text="Índice UV" android:textSize="11sp" />
+            <TextView android:id="@+id/chip_uv" style="@style/WidgetTexto" android:layout_marginTop="2dp"
+                android:ellipsize="end" android:text="9" android:textSize="13sp" android:textStyle="bold" />
+        </LinearLayout>
+        <LinearLayout style="@style/WidgetChip" android:layout_marginStart="6dp">
+            <TextView style="@style/WidgetSecundario" android:text="Luna" android:textSize="11sp" />
+            <TextView android:id="@+id/chip_luna" style="@style/WidgetTexto" android:layout_marginTop="2dp"
+                android:ellipsize="end" android:text="🌗 51 %" android:textSize="13sp" android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+    <!-- Espacios flexibles (antes del lugar y antes de la franja): el widget usa todo su alto, repartido. -->
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+    <ImageView android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginBottom="6dp"
+        android:contentDescription="@null" android:src="@drawable/linea_widget" android:scaleType="fitXY" />
+    <LinearLayout android:id="@+id/horas" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <LinearLayout android:id="@+id/h1" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:gravity="center_horizontal" android:orientation="vertical">
+            <TextView android:id="@+id/h1_hora" style="@style/WidgetSecundario" android:text="15:00" android:textSize="12sp" />
+            <ImageView android:id="@+id/h1_icono" android:layout_width="28dp" android:layout_height="28dp"
+                android:layout_marginTop="2dp" android:layout_marginBottom="2dp" android:contentDescription="@null" />
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:gravity="bottom" android:orientation="horizontal">
+                <TextView android:id="@+id/h1_temp" style="@style/WidgetTexto" android:text="23°"
+                    android:textSize="15sp" android:textStyle="bold" />
+                <TextView android:id="@+id/h1_lluvia" style="@style/WidgetTexto" android:layout_marginStart="3dp"
+                    android:text="60%" android:textColor="@color/minima" android:textSize="11sp" android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/h2" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:gravity="center_horizontal" android:orientation="vertical">
+            <TextView android:id="@+id/h2_hora" style="@style/WidgetSecundario" android:text="15:00" android:textSize="12sp" />
+            <ImageView android:id="@+id/h2_icono" android:layout_width="28dp" android:layout_height="28dp"
+                android:layout_marginTop="2dp" android:layout_marginBottom="2dp" android:contentDescription="@null" />
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:gravity="bottom" android:orientation="horizontal">
+                <TextView android:id="@+id/h2_temp" style="@style/WidgetTexto" android:text="23°"
+                    android:textSize="15sp" android:textStyle="bold" />
+                <TextView android:id="@+id/h2_lluvia" style="@style/WidgetTexto" android:layout_marginStart="3dp"
+                    android:text="60%" android:textColor="@color/minima" android:textSize="11sp" android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/h3" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:gravity="center_horizontal" android:orientation="vertical">
+            <TextView android:id="@+id/h3_hora" style="@style/WidgetSecundario" android:text="15:00" android:textSize="12sp" />
+            <ImageView android:id="@+id/h3_icono" android:layout_width="28dp" android:layout_height="28dp"
+                android:layout_marginTop="2dp" android:layout_marginBottom="2dp" android:contentDescription="@null" />
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:gravity="bottom" android:orientation="horizontal">
+                <TextView android:id="@+id/h3_temp" style="@style/WidgetTexto" android:text="23°"
+                    android:textSize="15sp" android:textStyle="bold" />
+                <TextView android:id="@+id/h3_lluvia" style="@style/WidgetTexto" android:layout_marginStart="3dp"
+                    android:text="60%" android:textColor="@color/minima" android:textSize="11sp" android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/h4" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:gravity="center_horizontal" android:orientation="vertical">
+            <TextView android:id="@+id/h4_hora" style="@style/WidgetSecundario" android:text="15:00" android:textSize="12sp" />
+            <ImageView android:id="@+id/h4_icono" android:layout_width="28dp" android:layout_height="28dp"
+                android:layout_marginTop="2dp" android:layout_marginBottom="2dp" android:contentDescription="@null" />
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:gravity="bottom" android:orientation="horizontal">
+                <TextView android:id="@+id/h4_temp" style="@style/WidgetTexto" android:text="23°"
+                    android:textSize="15sp" android:textStyle="bold" />
+                <TextView android:id="@+id/h4_lluvia" style="@style/WidgetTexto" android:layout_marginStart="3dp"
+                    android:text="60%" android:textColor="@color/minima" android:textSize="11sp" android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/h5" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:gravity="center_horizontal" android:orientation="vertical">
+            <TextView android:id="@+id/h5_hora" style="@style/WidgetSecundario" android:text="15:00" android:textSize="12sp" />
+            <ImageView android:id="@+id/h5_icono" android:layout_width="28dp" android:layout_height="28dp"
+                android:layout_marginTop="2dp" android:layout_marginBottom="2dp" android:contentDescription="@null" />
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:gravity="bottom" android:orientation="horizontal">
+                <TextView android:id="@+id/h5_temp" style="@style/WidgetTexto" android:text="23°"
+                    android:textSize="15sp" android:textStyle="bold" />
+                <TextView android:id="@+id/h5_lluvia" style="@style/WidgetTexto" android:layout_marginStart="3dp"
+                    android:text="60%" android:textColor="@color/minima" android:textSize="11sp" android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

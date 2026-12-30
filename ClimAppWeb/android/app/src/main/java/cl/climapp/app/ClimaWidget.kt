@@ -16,7 +16,7 @@ class ClimaWidget : AppWidgetProvider() {
     }
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        manager.updateAppWidget(ids, Pintor.vista(context))
+        for (id in ids) Pintor.pintar(context, manager, id)
         ActualizarWorker.programar(context)
         // WorkManager también provoca onUpdate al activar sus componentes: no renovar si los datos son recientes
         // o si hubo un intento hace poco.
@@ -27,7 +27,7 @@ class ClimaWidget : AppWidgetProvider() {
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, opciones: Bundle) {
-        manager.updateAppWidget(id, Pintor.vista(context))
+        Pintor.pintar(context, manager, id)
     }
 
     override fun onDisabled(context: Context) {
