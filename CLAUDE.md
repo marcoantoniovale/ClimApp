@@ -489,6 +489,12 @@ Costo objetivo MVP: ~1,5–10 USD/mes.
 - Guía paso a paso: [docs/widget-kwgt.md](docs/widget-kwgt.md) (variable global con la ubicación y un parámetro que cambia cada 15 min para forzar la descarga, fórmulas de cada elemento, toque → abrir enlace).
 - Probado con `next start` y el respaldo real: Loncura (0,15 s), Providencia → Pedro de Valdivia Norte, puerto de Quintero, fuera de Chile 404, parámetros inválidos 400; íconos PNG revisados. Pruebas web 60.
 
+### 2026-12-30 — rama `ccr-4fc20060-hdky4r` (app de Android con widget)
+- Pedido del usuario: app de Android propia con su widget. [ClimAppWeb/android/](ClimAppWeb/android/README.md) (Kotlin, `cl.climapp.app`, mínimo Android 8): la app es la web en una Trusted Web Activity (`androidbrowserhelper`; `web/public/.well-known/assetlinks.json` con la huella de la llave) y el widget "El tiempo donde estás" es nativo (`RemoteViews` 4×2: hora, lugar, fecha, cielo, viento, ícono, temperatura, máx./mín., sensación, luna). WorkManager cada 15 min: ubicación (Fused, con respaldo del sistema y GPS) → `/api/widget` (posición redondeada a ~1 km) → ícono PNG. Tocar abre la app en el lugar; "↻ hora" renueva. `ConfigActivity`: permisos ("Permitir todo el tiempo") y botón para agregar el widget (también como atajo del ícono).
+- Compilación en GitHub Actions ([android.yml](.github/workflows/android.yml); aquí no hay SDK de Android): en `main`, con los secretos `ANDROID_KEYSTORE_B64` y `ANDROID_KEYSTORE_PASSWORD`, publica `android-v1.0.<corrida>` en Releases; sin ellos firma con una llave de prueba y no publica. Llave PKCS12 generada en la sesión y entregada al usuario (no está en el repositorio; los secretos los crea el usuario: la API de secretos no es accesible desde aquí).
+- Web: página `/android` (descarga de `releases/latest/download/ClimApp.apk`, instalación, privacidad) y enlace en el pie.
+- Probado en un emulador Android 14 (flujo temporal, ya eliminado): permisos, diálogo para agregar el widget, widget en la pantalla de inicio con datos ("Loncura · Quintero 16,1°", 24° / 14°, cuarto menguante 56 %) renovándose con la ubicación, y la app abriendo Loncura. Ubicación: Fused equilibrada → última conocida → sistema → una lectura del GPS.
+
 ---
 
 ## 8. Pendientes
@@ -553,7 +559,8 @@ Propuestas en [docs/fase1-mapeo-requisitos.md §6](docs/fase1-mapeo-requisitos.m
 - [ ] Opcional: Vercel Speed Insights (velocidad real en celulares).
 - [ ] **Mapa**: tras fusionar, ejecutar `localidades` en Actions y verificar `/api/mapa` y `/mapa` en producción (celular). Los mosaicos de OpenStreetMap son para uso liviano: si crecen las visitas, pasar a un proveedor con cuota gratuita (p. ej. Stadia Maps con autorización por dominio o MapTiler con clave) — requiere cuenta del usuario.
 - [ ] Mapa: evaluar capas de viento y lluvia (RF05.4) sobre el mismo mapa.
-- [ ] **Widget de Android**: el usuario arma el widget en KWGT con [docs/widget-kwgt.md](docs/widget-kwgt.md) y confirma que se renueva cada 15 min (las fórmulas de KWGT no se probaron en un teléfono). Si convence: app propia (TWA con Bubblewrap + widget nativo con WorkManager cada 15 min, permiso de ubicación en segundo plano; APK o Google Play 25 USD) usando el mismo `/api/widget`.
+- [ ] **App de Android**: el usuario crea los secretos `ANDROID_KEYSTORE_B64` y `ANDROID_KEYSTORE_PASSWORD` (guardar la llave fuera de GitHub) y vuelve a correr "Android" en Actions para publicar la primera versión; probar en su Samsung (permiso "todo el tiempo", batería sin restricciones, renovación cada 15 min, que la app abra sin barra de dirección). Opcional: Google Play (25 USD, AAB y declaración de ubicación en segundo plano).
+- [ ] Widget con KWGT ([docs/widget-kwgt.md](docs/widget-kwgt.md)): alternativa sin instalar la app.
 - [ ] **Upstash** (2026-10-29): el usuario sigue en el plan gratuito; mientras esté bloqueado la web lee el respaldo de GitHub (etiqueta `datos`). Tras el reinicio mensual, revisar en la consola de Upstash el uso diario (comandos y transferencia); esperado ~300 comandos y ~75 MB al día de escrituras más las lecturas de la web. Desde el 2026-10-29 los pronósticos por ubicación se leen de GitHub; si aun así se acerca al límite, subir el `revalidate` de las páginas (hoy 10 min).
 - [ ] Tras el reinicio de Upstash: verificar que `respaldo_publicado` escribe la clave `respaldo` y que la web lee `loc` desde el commit (no desde la etiqueta).
 - [ ] Respaldo `datos`: revisar de vez en cuando el tamaño del repositorio (los commits sin padre dejan objetos sueltos hasta que GitHub los limpia).

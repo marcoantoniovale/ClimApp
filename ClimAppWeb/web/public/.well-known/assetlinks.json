@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "cl.climapp.app",
+      "sha256_cert_fingerprints": ["06:BF:DA:F4:C7:82:17:7F:74:1E:08:D3:64:D9:26:90:85:01:33:C7:D2:FD:21:09:68:2C:45:2F:49:CA:8C:1D"]
+    }
+  }
+]

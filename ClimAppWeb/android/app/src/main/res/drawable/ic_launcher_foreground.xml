@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo de ClimApp (web/public/brand/climapp_icon.svg) en la zona segura del ícono adaptable. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="512" android:viewportHeight="512">
+    <group android:scaleX="1.0" android:scaleY="1.0" android:translateX="0" android:translateY="10">
+        <path android:fillColor="#F97316" android:pathData="M325,175m-65,0a65,65 0,1 1,130 0a65,65 0,1 1,-130 0" />
+        <path android:fillColor="#0EA5E9" android:pathData="M195,295m-75,0a75,75 0,1 1,150 0a75,75 0,1 1,-150 0" />
+        <path android:fillColor="#0EA5E9" android:pathData="M290,260m-90,0a90,90 0,1 1,180 0a90,90 0,1 1,-180 0" />
+        <path android:fillColor="#0EA5E9" android:pathData="M195,260h135v110h-135z" />
+    </group>
+</vector>
