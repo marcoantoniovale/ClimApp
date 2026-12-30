@@ -47,6 +47,21 @@ adb shell input swipe 150 1200 900 1200 300; sleep 2
 # Renovar tocando la hora de actualización no es necesario: el atajo ya programó la tarea.
 adb shell am start -W -a android.intent.action.VIEW -d "https://climapp-chile.vercel.app/lugar/quintero/loncura" cl.climapp.app; sleep 20; cap 5-app
 adb shell input keyevent KEYCODE_HOME; sleep 3; adb shell input swipe 900 1200 150 1200 300; sleep 3; cap 6-pagina2-final
+# Agrandar el widget (mantener pulsado y arrastrar el borde inferior) para ver el diseño 4×3.
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1
+B=$(python3 -c "
+import re, xml.etree.ElementTree as ET
+for n in ET.parse('ui.xml').getroot().iter('node'):
+    if n.get('resource-id') == 'cl.climapp.app:id/raiz':
+        print(*map(int, re.findall(r'\\d+', n.get('bounds')))); break")
+echo "widget: $B"
+if [ -n "$B" ]; then
+  set -- $B; cx=$(( ($1 + $3) / 2 )); cy=$(( ($2 + $4) / 2 ))
+  adb shell input swipe $cx $cy $cx $cy 1200; sleep 2; cap 7-redimensionar
+  adb shell input swipe $cx $(( $4 + 8 )) $cx $(( $4 + 330 )) 1500; sleep 2
+  adb shell input swipe $cx $(( $4 + 2 )) $cx $(( $4 + 330 )) 1500; sleep 2
+  adb shell input keyevent KEYCODE_BACK; sleep 4; cap 8-grande
+fi
 adb shell dumpsys appwidget > capturas/appwidget.txt
 adb logcat -d > capturas/logcat-completo.txt
 grep -iE "ClimAppWidget|climapp|AndroidRuntime|FATAL|Pin" capturas/logcat-completo.txt | tail -300 > capturas/logcat.txt

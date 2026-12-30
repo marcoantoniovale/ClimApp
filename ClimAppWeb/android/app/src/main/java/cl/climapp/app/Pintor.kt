@@ -28,8 +28,8 @@ object Pintor {
     enum class Tamano(val layout: Int, val ancho: Float, val alto: Float) {
         CHICO(R.layout.widget_clima_chico, 0f, 0f),
         COMPACTO(R.layout.widget_clima_compacto, 240f, 110f),
-        MEDIANO(R.layout.widget_clima, 240f, 170f),
-        GRANDE(R.layout.widget_clima_grande, 240f, 245f),
+        MEDIANO(R.layout.widget_clima, 240f, 185f),
+        GRANDE(R.layout.widget_clima_grande, 240f, 255f),
     }
 
     private val FLECHAS = arrayOf("↑", "↗", "→", "↘", "↓", "↙", "←", "↖")
