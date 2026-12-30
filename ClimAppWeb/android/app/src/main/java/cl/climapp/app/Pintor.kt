@@ -148,7 +148,11 @@ object Pintor {
                 val raf = datos.entero("rafaga")
                 v.setTextViewText(R.id.chip_viento, if (vel == null) "–" else "$flechaViento $vel${if (raf != null && raf > vel) "–$raf" else ""}".trim())
                 v.setTextViewText(R.id.chip_humedad, datos.entero("humedad")?.let { "$it %" } ?: "–")
-                v.setTextViewText(R.id.chip_uv, datos.texto("indice_uv_texto")?.removePrefix("UV ")?.replaceFirst(" ", " · ") ?: "–")
+                // "UV 9 muy alto": el número va como valor y la categoría en el título de la casilla.
+                val uv = datos.entero("indice_uv")
+                val categoria = datos.texto("indice_uv_texto")?.removePrefix("UV ")?.substringAfter(" ", "")?.takeIf { uv != null && it.isNotBlank() }
+                v.setTextViewText(R.id.chip_uv_titulo, if (categoria == null) "Índice UV" else "UV $categoria")
+                v.setTextViewText(R.id.chip_uv, uv?.toString() ?: "–")
                 val luna = datos.optJSONObject("luna")
                 v.setTextViewText(R.id.chip_luna, if (luna == null) "–" else "${LUNAS[luna.optString("fase")] ?: ""} ${luna.optInt("iluminacion")} %".trim())
             }
