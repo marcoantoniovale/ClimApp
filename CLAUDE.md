@@ -483,6 +483,12 @@ Costo objetivo MVP: ~1,5–10 USD/mes.
 - Casilla de viento de "Ahora": unidad más pequeña y sin cortes ("↗ 10 km/h").
 - Pruebas: ETL 132, web 52 (`tsconfig`: `allowImportingTsExtensions` para probar `lib/mapa.ts`); precálculo en seco con datos reales (GitHub Actions, transacción deshecha) y web local con capturas en claro y oscuro (zoom cercano y regional, selección de un marcador).
 
+### 2026-12-30 — rama `ccr-4fc20060-hdky4r` (widget de Android)
+- Pedido del usuario: widget de pantalla de inicio como el del tiempo de su Samsung, que abra la app al tocarlo y se renueve cada 15 min con la ubicación actual. Una PWA no puede poner widgets en Android (Chrome no lo soporta); se eligió la opción 1 (KWGT) y dejar lista la base para una app propia (opción 2: TWA + widget nativo).
+- Web: `GET /api/widget?lat=&lon=` (o `?en=/lugar/c/x`) ([route.ts](ClimAppWeb/web/src/app/api/widget/route.ts), [lib/widget.ts](ClimAppWeb/web/src/lib/widget.ts)): lugar como "Usar mi ubicación" (polígono comunal + localidad ≤ 3 km, con los puntos de la clave `mapa`), temperatura estimada, cielo con lluvia medida, viento (nudos en puertos), humedad, UV, máx./mín. de hoy y fase lunar (Meeus; 56,5 % igual que PyEphem), con textos listos y la URL de la página. Posición redondeada a ~1 km y sin registrar; CDN 5 min. `GET /api/widget/icono` dibuja WeatherIcon en PNG (`next/og`; las rutas no pueden importar `react-dom/server`, por eso [svg.ts](ClimAppWeb/web/src/app/api/widget/icono/svg.ts)).
+- Guía paso a paso: [docs/widget-kwgt.md](docs/widget-kwgt.md) (variable global con la ubicación y un parámetro que cambia cada 15 min para forzar la descarga, fórmulas de cada elemento, toque → abrir enlace).
+- Probado con `next start` y el respaldo real: Loncura (0,15 s), Providencia → Pedro de Valdivia Norte, puerto de Quintero, fuera de Chile 404, parámetros inválidos 400; íconos PNG revisados. Pruebas web 60.
+
 ---
 
 ## 8. Pendientes
@@ -547,6 +553,7 @@ Propuestas en [docs/fase1-mapeo-requisitos.md §6](docs/fase1-mapeo-requisitos.m
 - [ ] Opcional: Vercel Speed Insights (velocidad real en celulares).
 - [ ] **Mapa**: tras fusionar, ejecutar `localidades` en Actions y verificar `/api/mapa` y `/mapa` en producción (celular). Los mosaicos de OpenStreetMap son para uso liviano: si crecen las visitas, pasar a un proveedor con cuota gratuita (p. ej. Stadia Maps con autorización por dominio o MapTiler con clave) — requiere cuenta del usuario.
 - [ ] Mapa: evaluar capas de viento y lluvia (RF05.4) sobre el mismo mapa.
+- [ ] **Widget de Android**: el usuario arma el widget en KWGT con [docs/widget-kwgt.md](docs/widget-kwgt.md) y confirma que se renueva cada 15 min (las fórmulas de KWGT no se probaron en un teléfono). Si convence: app propia (TWA con Bubblewrap + widget nativo con WorkManager cada 15 min, permiso de ubicación en segundo plano; APK o Google Play 25 USD) usando el mismo `/api/widget`.
 - [ ] **Upstash** (2026-10-29): el usuario sigue en el plan gratuito; mientras esté bloqueado la web lee el respaldo de GitHub (etiqueta `datos`). Tras el reinicio mensual, revisar en la consola de Upstash el uso diario (comandos y transferencia); esperado ~300 comandos y ~75 MB al día de escrituras más las lecturas de la web. Desde el 2026-10-29 los pronósticos por ubicación se leen de GitHub; si aun así se acerca al límite, subir el `revalidate` de las páginas (hoy 10 min).
 - [ ] Tras el reinicio de Upstash: verificar que `respaldo_publicado` escribe la clave `respaldo` y que la web lee `loc` desde el commit (no desde la etiqueta).
 - [ ] Respaldo `datos`: revisar de vez en cuando el tamaño del repositorio (los commits sin padre dejan objetos sueltos hasta que GitHub los limpia).

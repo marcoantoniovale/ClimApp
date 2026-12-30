@@ -4,7 +4,7 @@
 
 type Punto = { slug: string; lat?: number | null; lon?: number | null };
 type Anillo = [number, number][]; // [lon, lat]
-type Geometria = { type: "Polygon"; coordinates: Anillo[] } | { type: "MultiPolygon"; coordinates: Anillo[][] };
+export type Geometria = { type: "Polygon"; coordinates: Anillo[] } | { type: "MultiPolygon"; coordinates: Anillo[][] };
 
 const CANDIDATOS = 6;        // comunas cuyos polígonos se revisan
 const RADIO_CANDIDATOS = 60; // km desde la posición
