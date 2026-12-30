@@ -32,6 +32,9 @@ for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION ACCESS_BACKGROUND_LOCATION;
 adb shell cmd location providers add-test-provider gps 2>/dev/null
 adb shell cmd location providers set-test-provider-enabled gps true 2>/dev/null
 for i in 1 2 3; do adb emu geo fix -71.5081 -32.7862; adb shell cmd location providers set-test-provider-location gps --location -32.7862,-71.5081 2>/dev/null; sleep 2; done
+# El launcher del emulador a veces no responde recién encendido: esperar y cerrar el aviso ("Wait").
+sleep 25; for i in 1 2 3; do tocar "Wait" && sleep 5; done
+adb shell input keyevent KEYCODE_HOME; sleep 3
 adb shell am start -n cl.climapp.app/.ConfigActivity; sleep 6; cap 1-config
 tocar "Agregar el widget"; sleep 10; cap 2-dialogo
 tocar "Add to home screen" "Add automatically" "ADD TO HOME" "Agregar" "Add" ; sleep 6; cap 3-tras-agregar
