@@ -10,13 +10,12 @@ tocar() {
   local c
   c=$(python3 - "$@" <<'PY'
 import re, sys
-xml = open("ui.xml", encoding="utf-8").read()
+import xml.etree.ElementTree as ET
+nodos = list(ET.parse("ui.xml").getroot().iter("node"))
 for buscado in sys.argv[1:]:
-    for m in re.finditer(r'<node [^>]*>', xml):
-        n = m.group(0)
-        t = re.search(r' text="([^"]*)"', n).group(1)
-        if buscado.lower() in t.lower():
-            x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups())
+    for n in nodos:
+        if buscado.lower() in (n.get("text") or "").lower() and n.get("bounds"):
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
             print((x1 + x2) // 2, (y1 + y2) // 2); sys.exit(0)
 sys.exit(1)
 PY
@@ -35,6 +34,7 @@ tocar "Agregar el widget"; sleep 10; cap 2-dialogo
 tocar "Add to home screen" "Add automatically" "ADD TO HOME" "Agregar" "Add" ; sleep 6; cap 3-tras-agregar
 adb shell am start -n cl.climapp.app/.ConfigActivity; sleep 4
 tocar "Listo"; sleep 2
+adb shell am broadcast -n cl.climapp.app/.ClimaWidget -a cl.climapp.app.RENOVAR
 adb shell input keyevent KEYCODE_HOME
 for i in $(seq 1 6); do adb emu geo fix -71.5081 -32.7862; sleep 10; done
 cap 4-inicio
