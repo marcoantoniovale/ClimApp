@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
-import { estimacionActual } from "../src/lib/ahora.ts";
+import { ajustarHoras, estimacionActual } from "../src/lib/ahora.ts";
 import type { PronosticoConAvisos } from "../src/lib/data.ts";
 import type { PuntoMapa } from "../src/lib/mapa.ts";
 import { destinoDeRuta, enChile, faseLunar, isoChile, lugarEnPosicion, redondear2, resumenWidget } from "../src/lib/widget.ts";
@@ -98,6 +98,24 @@ test("resumen: mismos cálculos que 'Ahora'", () => {
   assert.equal(r.viento_texto, "SO 12 - 25 km/h");
   assert.equal(r.max_min_texto, "22° / 14°");   // la mínima (14,6° a las 02:00) baja con la anomalía de −1°, como en "Ahora"
   assert.equal(r.hora, "2026-12-30T01:28-03:00");
+});
+
+test("franja de próximas horas: cada 2 h desde la hora siguiente, con el ajuste de 'Ahora'", () => {
+  const t = Date.parse("2026-12-30T01:28-03:00");
+  const horas = Array.from({ length: 14 }, (_, i) =>
+    hora(`2026-12-30T${String(i).padStart(2, "0")}:00-03:00`, 14 + i * 0.5,
+         i >= 8 ? { estado_cielo: 1, precip_prob: 10, precipitacion: 0 } : {}));
+  const r = resumenWidget({ ...P, horas }, t, { sitio: "https://climapp-chile.vercel.app", rutaPagina: "/lugar/quintero/loncura" })!;
+  assert.deepEqual(r.horas.map((h) => h.hora), ["02:00", "04:00", "06:00", "08:00", "10:00"]);
+  const ajustadas = ajustarHoras(horas, P.ancla, t);
+  assert.equal(r.horas[0].temperatura, Math.round(ajustadas[2].temperatura!));
+  assert.equal(r.horas[0].temperatura_texto, `${Math.round(ajustadas[2].temperatura!)}°`);
+  assert.equal(r.horas[0].noche, true);
+  assert.match(r.horas[0].icono, /c=61&noche=1$/);
+  assert.equal(r.horas[0].lluvia, true);           // 60 % y 0,6 mm
+  assert.equal(r.horas[4].noche, false);
+  assert.match(r.horas[4].icono, /c=1$/);
+  assert.equal(r.horas[4].lluvia, false);          // 10 % sin mm
 });
 
 test("puerto: viento en nudos", () => {
