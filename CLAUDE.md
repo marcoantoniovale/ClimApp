@@ -495,6 +495,10 @@ Costo objetivo MVP: ~1,5–10 USD/mes.
 - Web: página `/android` (descarga de `releases/latest/download/ClimApp.apk`, instalación, privacidad) y enlace en el pie.
 - Probado en un emulador Android 14 (flujo temporal, ya eliminado): permisos, diálogo para agregar el widget, widget en la pantalla de inicio con datos ("Loncura · Quintero 16,1°", 24° / 14°, cuarto menguante 56 %) renovándose con la ubicación, y la app abriendo Loncura. Ubicación: Fused equilibrada → última conocida → sistema → una lectura del GPS.
 
+### 2026-12-30 — rama `docs/android-publicada` (primera versión de la app)
+- Secretos `ANDROID_KEYSTORE_B64` y `ANDROID_KEYSTORE_PASSWORD` creados desde el PC con `gh secret set` (a pedido del usuario), con la llave de la sesión del celular. Verificado antes: la contraseña abre la llave y su huella SHA-256 (`06:BF:DA:F4:…:8C:1D`) es la de `assetlinks.json`.
+- Flujo "Android" en `main`: publicada **`android-v1.0.6`** (`ClimApp.apk`, 507 KB), firmada con esa llave (verificado en el registro de `apksigner`); la descarga de `releases/latest/download/ClimApp.apk` responde 200.
+
 ---
 
 ## 8. Pendientes
@@ -551,7 +555,7 @@ Propuestas en [docs/fase1-mapeo-requisitos.md §6](docs/fase1-mapeo-requisitos.m
 - [ ] Revisar la validación fuera de muestra (`algoritmo_validacion`, desde el 2026-11-28) antes de la próxima recalibración de temperatura.
 - [x] **Ícono de neblina según su densidad** (2026-11-28, §13). Pendiente: revisar en invierno (temporada de niebla costera) con `evaluar_neblina.py`.
 - [x] PR #65 (nubosidad, viento y hora del sesgo) aplicado y verificado en producción (2026-12-17).
-- [ ] Tras fusionar `fix/avisos-zonas`: ejecutar `avisos` en Actions y verificar el aviso vigente en una comuna del tramo.
+- [x] PR #66 (zonas de avisos) aplicado y verificado en producción (2026-12-17): "Taltal a Punta Boyeruca" en 31 comunas, 0 zonas sin resolver.
 - [ ] Avisos: `/api/health` no detecta zonas sin resolver (quedan como `parcial` en `ingestion_runs`); evaluar que `vigilancia.yml` avise cuando un aviso vigente no tenga comunas.
 - [ ] Tamaño de la base: 244 → 274 MB al guardar 8 días de pronóstico (`forecast_current` 87 → 117 MB, parte es espacio por reutilizar tras varias descargas seguidas); volver a medir en unos días (límite 500 MB).
 - [ ] Cuota diaria de Open-Meteo: rechazos 429 el 2026-11-22 y el 2026-12-14; si se repiten, espaciar `localidades_perfil`.
@@ -559,7 +563,8 @@ Propuestas en [docs/fase1-mapeo-requisitos.md §6](docs/fase1-mapeo-requisitos.m
 - [ ] Opcional: Vercel Speed Insights (velocidad real en celulares).
 - [ ] **Mapa**: tras fusionar, ejecutar `localidades` en Actions y verificar `/api/mapa` y `/mapa` en producción (celular). Los mosaicos de OpenStreetMap son para uso liviano: si crecen las visitas, pasar a un proveedor con cuota gratuita (p. ej. Stadia Maps con autorización por dominio o MapTiler con clave) — requiere cuenta del usuario.
 - [ ] Mapa: evaluar capas de viento y lluvia (RF05.4) sobre el mismo mapa.
-- [ ] **App de Android**: el usuario crea los secretos `ANDROID_KEYSTORE_B64` y `ANDROID_KEYSTORE_PASSWORD` (guardar la llave fuera de GitHub) y vuelve a correr "Android" en Actions para publicar la primera versión; probar en su Samsung (permiso "todo el tiempo", batería sin restricciones, renovación cada 15 min, que la app abra sin barra de dirección). Opcional: Google Play (25 USD, AAB y declaración de ubicación en segundo plano).
+- [x] App de Android: secretos de firma creados y primera versión publicada (`android-v1.0.6`, 2026-12-30). La llave (`climapp-android.p12` + `clave.txt`) está en Descargas del PC: guardarla en un lugar seguro fuera de GitHub (sin ella no se pueden publicar actualizaciones que se instalen sobre la versión actual).
+- [ ] **App de Android**: probar en el Samsung (permiso "todo el tiempo", batería sin restricciones, renovación cada 15 min, que la app abra sin barra de dirección). Opcional: Google Play (25 USD, AAB y declaración de ubicación en segundo plano).
 - [ ] Widget con KWGT ([docs/widget-kwgt.md](docs/widget-kwgt.md)): alternativa sin instalar la app.
 - [ ] **Upstash** (2026-10-29): el usuario sigue en el plan gratuito; mientras esté bloqueado la web lee el respaldo de GitHub (etiqueta `datos`). Tras el reinicio mensual, revisar en la consola de Upstash el uso diario (comandos y transferencia); esperado ~300 comandos y ~75 MB al día de escrituras más las lecturas de la web. Desde el 2026-10-29 los pronósticos por ubicación se leen de GitHub; si aun así se acerca al límite, subir el `revalidate` de las páginas (hoy 10 min).
 - [ ] Tras el reinicio de Upstash: verificar que `respaldo_publicado` escribe la clave `respaldo` y que la web lee `loc` desde el commit (no desde la etiqueta).
