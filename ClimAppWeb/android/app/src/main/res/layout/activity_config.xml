@@ -60,6 +60,18 @@
             android:textSize="16sp" />
 
         <Button
+            android:id="@+id/agregar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/boton"
+            android:text="Agregar el widget a la pantalla de inicio"
+            android:textAllCaps="false"
+            android:textColor="@color/texto"
+            android:textSize="16sp"
+            android:visibility="gone" />
+
+        <Button
             android:id="@+id/listo"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

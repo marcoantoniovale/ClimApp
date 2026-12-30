@@ -2,7 +2,9 @@ package cl.climapp.app
 
 import android.Manifest
 import android.app.Activity
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -37,6 +39,18 @@ class ConfigActivity : Activity() {
         findViewById<Button>(R.id.fondo).setOnClickListener {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), 2)
+            }
+        }
+        // Abierta desde el atajo del ícono (sin widget): ofrece agregarlo a la pantalla de inicio.
+        val gestor = getSystemService(AppWidgetManager::class.java)
+        val agregar = findViewById<Button>(R.id.agregar)
+        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID && gestor.isRequestPinAppWidgetSupported) {
+            agregar.visibility = View.VISIBLE
+            agregar.setOnClickListener {
+                ActualizarWorker.programar(this)
+                val listo = PendingIntent.getBroadcast(this, 2,
+                    Intent(this, ClimaWidget::class.java).setAction(ClimaWidget.ACCION_RENOVAR), PendingIntent.FLAG_IMMUTABLE)
+                gestor.requestPinAppWidget(ComponentName(this, ClimaWidget::class.java), null, listo)
             }
         }
         findViewById<Button>(R.id.listo).setOnClickListener {

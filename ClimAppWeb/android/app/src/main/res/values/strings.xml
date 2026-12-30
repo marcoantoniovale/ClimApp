@@ -6,5 +6,7 @@
     <string name="widget_nombre">El tiempo donde estás</string>
     <string name="widget_descripcion">Temperatura, cielo y viento de tu ubicación, cada 15 minutos</string>
     <string name="config_titulo">Widget de ClimApp</string>
+    <string name="atajo_widget">Widget</string>
+    <string name="atajo_widget_largo">Agregar el widget del tiempo</string>
     <string name="cargando">Cargando…</string>
 </resources>

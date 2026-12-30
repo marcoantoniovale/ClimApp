@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Atajo al mantener pulsado el ícono: agregar o configurar el widget. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="widget"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/atajo_widget"
+        android:shortcutLongLabel="@string/atajo_widget_largo">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="cl.climapp.app"
+            android:targetClass="cl.climapp.app.ConfigActivity" />
+    </shortcut>
+</shortcuts>

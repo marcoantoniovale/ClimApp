@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Prueba temporal en el emulador: instala, da una ubicación, agrega el widget y toma capturas.
+set -x
+mkdir -p capturas
+cap() { adb exec-out screencap -p > "capturas/$1.png"; }
+tocar() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1
+  cp ui.xml "capturas/ui-$(date +%s).xml"
+  local c
+  c=$(python3 - "$@" <<'PY'
+import re, sys
+xml = open("ui.xml", encoding="utf-8").read()
+for buscado in sys.argv[1:]:
+    for m in re.finditer(r'<node [^>]*>', xml):
+        n = m.group(0)
+        t = re.search(r' text="([^"]*)"', n).group(1)
+        if buscado.lower() in t.lower():
+            x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups())
+            print((x1 + x2) // 2, (y1 + y2) // 2); sys.exit(0)
+sys.exit(1)
+PY
+) || return 1
+  adb shell input tap $c
+}
+adb shell settings put secure location_mode 3
+adb install -r ClimApp.apk
+for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION ACCESS_BACKGROUND_LOCATION; do adb shell pm grant cl.climapp.app android.permission.$p; done
+for i in 1 2 3; do adb emu geo fix -71.5081 -32.7862; sleep 2; done
+adb shell am start -n cl.climapp.app/.ConfigActivity; sleep 6; cap 1-config
+tocar "Agregar el widget"; sleep 4; cap 2-dialogo
+tocar "Add to home screen" "Add automatically" "Agregar" "Add" ; sleep 4; cap 3-tras-agregar
+adb shell input keyevent KEYCODE_HOME
+for i in $(seq 1 6); do adb emu geo fix -71.5081 -32.7862; sleep 10; done
+cap 4-inicio
+# Renovar tocando la hora de actualización no es necesario: el atajo ya programó la tarea.
+adb shell am start -W -a android.intent.action.VIEW -d "https://climapp-chile.vercel.app/lugar/quintero/loncura" cl.climapp.app; sleep 20; cap 5-app
+adb shell input keyevent KEYCODE_HOME; sleep 3; cap 6-inicio-final
+adb logcat -d | grep -iE "climapp|WM-|AndroidRuntime|FATAL|appwidget" | tail -300 > capturas/logcat.txt
+exit 0
