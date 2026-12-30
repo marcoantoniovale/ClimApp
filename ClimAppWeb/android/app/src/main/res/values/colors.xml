@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fondo">#0F172A</color>
+    <color name="tarjeta">#1E293B</color>
+    <color name="turquesa">#0EA5E9</color>
+    <color name="naranja">#F97316</color>
+    <color name="maxima">#FB923C</color>
+    <color name="minima">#38BDF8</color>
+    <color name="texto">#FFFFFF</color>
+    <color name="secundario">#CBD5E1</color>
+    <color name="fondo_widget">#590F172A</color>
+</resources>

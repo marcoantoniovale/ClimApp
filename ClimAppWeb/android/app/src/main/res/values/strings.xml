@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ClimApp</string>
+    <string name="sitio" translatable="false">https://climapp-chile.vercel.app/</string>
+    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://climapp-chile.vercel.app\"}}]</string>
+    <string name="widget_nombre">El tiempo donde estás</string>
+    <string name="widget_descripcion">Temperatura, cielo y viento de tu ubicación, cada 15 minutos</string>
+    <string name="config_titulo">Widget de ClimApp</string>
+    <string name="cargando">Cargando…</string>
+</resources>
