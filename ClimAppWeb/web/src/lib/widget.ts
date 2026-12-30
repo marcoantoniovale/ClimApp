@@ -2,10 +2,10 @@
 // cálculos que la página (lib/ahora.ts, lib/lluvia.ts, lib/dia.ts), para que el widget y la app coincidan.
 // Sin dependencias de React ni de Next.js, para probarlo con node --test.
 
-import { ajustarDias, estimacionActual } from "./ahora.ts";
+import { ajustarDias, ajustarHoras, estimacionActual } from "./ahora.ts";
 import type { PronosticoConAvisos } from "./data.ts";
 import { restoDeHoy } from "./dia.ts";
-import { cardinal, categoriaUV, cielo, region as nombreRegion } from "./format.ts";
+import { cardinal, categoriaUV, cielo, hora as horaTexto, region as nombreRegion } from "./format.ts";
 import { comunaEnPosicion, distanciaKm, type Geometria } from "./geo.ts";
 import { cieloAhora, estadoLluvia } from "./lluvia.ts";
 import type { PuntoMapa } from "./mapa.ts";
@@ -124,8 +124,39 @@ export type ResumenWidget = {
   lluvia_medida: boolean;
   luna: ReturnType<typeof faseLunar>;
   luna_texto: string;
+  /** Próximas horas para la franja del widget (cada 2 h desde la hora siguiente). */
+  horas: HoraWidget[];
   actualizado: string;
 };
+
+export type HoraWidget = {
+  hora: string;            // "15:00"
+  temperatura: number | null;
+  temperatura_texto: string;
+  cielo_codigo: number | null;
+  noche: boolean;
+  icono: string;
+  prob_lluvia: number | null;
+  /** Como el hora a hora de la página: se destaca la lluvia con ≥ 30 % o con mm pronosticados. */
+  lluvia: boolean;
+};
+
+/** Franja del widget: 5 horas, cada 2 h desde la hora siguiente (cubre las próximas 10 horas). */
+export const HORAS_WIDGET = 5;
+export const PASO_HORAS_WIDGET = 2;
+
+function urlIcono(sitio: string, codigo: number | null | undefined, neblina: number | null | undefined, noche: boolean): string {
+  const icono = new URL("/api/widget/icono", sitio);
+  icono.searchParams.set("c", String(codigo ?? 3));
+  if (codigo === 45 && neblina) icono.searchParams.set("n", String(neblina));
+  if (noche) icono.searchParams.set("noche", "1");
+  return icono.toString();
+}
+
+function esDeNoche(t: number, lat: number, lon: number): boolean {
+  const sol = salidaPuesta(new Date(t), lat, lon);
+  return sol ? t < sol.salida.getTime() || t > sol.puesta.getTime() : false;
+}
 
 const horaChile = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
@@ -161,8 +192,7 @@ export function resumenWidget(recibido: PronosticoConAvisos, t: number, base: { 
   const neblina = codigo === 45 ? (ahora.neblina ?? null) : null;
 
   const { lat, lon } = p.ubicacion;
-  const sol = salidaPuesta(new Date(t), lat, lon);
-  const noche = sol ? t < sol.salida.getTime() || t > sol.puesta.getTime() : false;
+  const noche = esDeNoche(t, lat, lon);
   const luna = faseLunar(t);
   const puerto = p.ubicacion.tipo === "puerto";
   const kmh = (v: number | null | undefined) => (v == null ? null : puerto ? Math.round(v * 0.539957) : Math.round(v));
@@ -172,11 +202,24 @@ export function resumenWidget(recibido: PronosticoConAvisos, t: number, base: { 
   const dir = cardinal(ahora.viento_dir);
   const comuna = p.ubicacion.comuna?.nombre ?? null;
   const lugar = puerto ? `Puerto de ${p.ubicacion.nombre}` : p.ubicacion.nombre;
-  const icono = new URL("/api/widget/icono", base.sitio);
-  icono.searchParams.set("c", String(codigo ?? 3));
-  if (neblina) icono.searchParams.set("n", String(neblina));
-  if (noche) icono.searchParams.set("noche", "1");
-
+  const icono = urlIcono(base.sitio, codigo, neblina, noche);
+  const siguientes = ajustarHoras(p.horas, p.ancla, t)
+    .filter((_, i) => i >= 1 && (i - 1) % PASO_HORAS_WIDGET === 0)
+    .slice(0, HORAS_WIDGET)
+    .map((h): HoraWidget => {
+      const enNoche = esDeNoche(Date.parse(h.hora) + 30 * 60_000, lat, lon);
+      const temp = h.temperatura == null ? null : Math.round(h.temperatura);
+      return {
+        hora: horaTexto(h.hora),
+        temperatura: temp,
+        temperatura_texto: temp == null ? "–" : `${temp}°`,
+        cielo_codigo: h.estado_cielo ?? null,
+        noche: enNoche,
+        icono: urlIcono(base.sitio, h.estado_cielo, h.neblina, enNoche),
+        prob_lluvia: h.precip_prob ?? null,
+        lluvia: (h.precip_prob ?? 0) >= 30 || (h.precipitacion ?? 0) > 0,
+      };
+    });
   return {
     lugar,
     titulo: comuna && !puerto ? `${lugar} · ${comuna}` : lugar,
@@ -195,7 +238,7 @@ export function resumenWidget(recibido: PronosticoConAvisos, t: number, base: { 
     cielo_codigo: codigo,
     neblina,
     noche,
-    icono: icono.toString(),
+    icono,
     viento,
     rafaga,
     viento_dir: ahora.viento_dir,
@@ -209,6 +252,7 @@ export function resumenWidget(recibido: PronosticoConAvisos, t: number, base: { 
     lluvia_medida: !!medida?.lloviendo,
     luna,
     luna_texto: `${luna.fase} ${luna.iluminacion} %`,
+    horas: siguientes,
     actualizado: p.actualizado ?? p.generado,
   };
 }
