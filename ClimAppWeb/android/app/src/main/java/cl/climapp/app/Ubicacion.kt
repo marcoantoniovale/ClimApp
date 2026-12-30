@@ -36,7 +36,11 @@ object Ubicacion {
             val cancelar = CancellationTokenSource()
             withTimeoutOrNull(20_000) {
                 cliente.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, cancelar.token).await(cancelar)
-            } ?: cliente.lastLocation.await() ?: ultimaDelSistema(ctx)
+            } ?: cliente.lastLocation.await() ?: ultimaDelSistema(ctx) ?: run {
+                // Sin red ni Wi-Fi para ubicarse (p. ej. en el campo): una lectura del GPS.
+                val gps = CancellationTokenSource()
+                withTimeoutOrNull(20_000) { cliente.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, gps.token).await(gps) }
+            }
         } catch (e: SecurityException) {
             null
         } catch (e: Exception) {

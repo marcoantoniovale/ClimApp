@@ -21,6 +21,7 @@ import java.util.concurrent.TimeUnit
 class ActualizarWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val ctx = applicationContext
+        Almacen.marcarIntento(ctx)
         val actual = Ubicacion.posicion(ctx)
         actual?.let { Almacen.guardarPosicion(ctx, it.latitude, it.longitude) }
         val pos = Almacen.posicion(ctx)

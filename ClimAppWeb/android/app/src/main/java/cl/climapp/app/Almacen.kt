@@ -34,6 +34,11 @@ object Almacen {
 
     fun recibido(ctx: Context): Long = prefs(ctx).getLong("recibido", 0L)
 
+    /** Inicio del último intento de renovación (para no repetirlo si Android avisa varias veces seguidas). */
+    fun marcarIntento(ctx: Context) = prefs(ctx).edit().putLong("intento", System.currentTimeMillis()).apply()
+
+    fun intento(ctx: Context): Long = prefs(ctx).getLong("intento", 0L)
+
     /** Falla de la última descarga: sin conexión, o un mensaje del servidor (p. ej. fuera de Chile). */
     fun guardarFalla(ctx: Context, mensaje: String?) {
         prefs(ctx).edit().putBoolean("error", true).putString("mensaje", mensaje).apply()

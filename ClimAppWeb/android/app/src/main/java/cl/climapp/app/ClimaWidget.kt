@@ -18,8 +18,12 @@ class ClimaWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         manager.updateAppWidget(ids, Pintor.vista(context))
         ActualizarWorker.programar(context)
-        // WorkManager también provoca onUpdate al activar sus componentes: no renovar si los datos son recientes.
-        if (System.currentTimeMillis() - Almacen.recibido(context) > RECIENTE_MS) ActualizarWorker.ahora(context)
+        // WorkManager también provoca onUpdate al activar sus componentes: no renovar si los datos son recientes
+        // o si hubo un intento hace poco.
+        val ahora = System.currentTimeMillis()
+        if (ahora - Almacen.recibido(context) > RECIENTE_MS && ahora - Almacen.intento(context) > INTENTO_MS) {
+            ActualizarWorker.ahora(context)
+        }
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, opciones: Bundle) {
@@ -38,5 +42,6 @@ class ClimaWidget : AppWidgetProvider() {
     companion object {
         const val ACCION_RENOVAR = "cl.climapp.app.RENOVAR"
         private const val RECIENTE_MS = 5 * 60_000L
+        private const val INTENTO_MS = 60_000L
     }
 }

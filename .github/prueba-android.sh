@@ -23,12 +23,15 @@ PY
   adb shell input tap $c
 }
 adb shell settings put secure location_mode 3
+adb shell cmd location set-location-enabled true
 # Sin la bienvenida de Chrome (solo en el emulador).
 adb shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
 adb shell am set-debug-app --persistent com.android.chrome
 adb install -r ClimApp.apk
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION ACCESS_BACKGROUND_LOCATION; do adb shell pm grant cl.climapp.app android.permission.$p; done
-for i in 1 2 3; do adb emu geo fix -71.5081 -32.7862; sleep 2; done
+adb shell cmd location providers add-test-provider gps 2>/dev/null
+adb shell cmd location providers set-test-provider-enabled gps true 2>/dev/null
+for i in 1 2 3; do adb emu geo fix -71.5081 -32.7862; adb shell cmd location providers set-test-provider-location gps --location -32.7862,-71.5081 2>/dev/null; sleep 2; done
 adb shell am start -n cl.climapp.app/.ConfigActivity; sleep 6; cap 1-config
 tocar "Agregar el widget"; sleep 10; cap 2-dialogo
 tocar "Add to home screen" "Add automatically" "ADD TO HOME" "Agregar" "Add" ; sleep 6; cap 3-tras-agregar
