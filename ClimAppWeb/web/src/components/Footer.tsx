@@ -28,6 +28,10 @@ export default function Footer() {
         . Ante una emergencia, siga siempre los avisos oficiales.
       </p>
 
+      <p className="mt-3">
+        <a href="/android" className="font-medium text-climapp-teal hover:underline">ClimApp para Android, con widget →</a>
+      </p>
+
       <div className="mt-6 flex items-center gap-2 border-t border-climapp-line/60 pt-4">
         <Image src="/brand/msins-mark.svg" alt="" width={24} height={24} className="rounded-md ring-1 ring-white/15" />
         <p>

@@ -24,17 +24,24 @@ PY
   adb shell input tap $c
 }
 adb shell settings put secure location_mode 3
+# Sin la bienvenida de Chrome (solo en el emulador).
+adb shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
+adb shell am set-debug-app --persistent com.android.chrome
 adb install -r ClimApp.apk
 for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION ACCESS_BACKGROUND_LOCATION; do adb shell pm grant cl.climapp.app android.permission.$p; done
 for i in 1 2 3; do adb emu geo fix -71.5081 -32.7862; sleep 2; done
 adb shell am start -n cl.climapp.app/.ConfigActivity; sleep 6; cap 1-config
-tocar "Agregar el widget"; sleep 4; cap 2-dialogo
-tocar "Add to home screen" "Add automatically" "Agregar" "Add" ; sleep 4; cap 3-tras-agregar
+tocar "Agregar el widget"; sleep 10; cap 2-dialogo
+tocar "Add to home screen" "Add automatically" "ADD TO HOME" "Agregar" "Add" ; sleep 6; cap 3-tras-agregar
+adb shell am start -n cl.climapp.app/.ConfigActivity; sleep 4
+tocar "Listo"; sleep 2
 adb shell input keyevent KEYCODE_HOME
 for i in $(seq 1 6); do adb emu geo fix -71.5081 -32.7862; sleep 10; done
 cap 4-inicio
 # Renovar tocando la hora de actualización no es necesario: el atajo ya programó la tarea.
 adb shell am start -W -a android.intent.action.VIEW -d "https://climapp-chile.vercel.app/lugar/quintero/loncura" cl.climapp.app; sleep 20; cap 5-app
 adb shell input keyevent KEYCODE_HOME; sleep 3; cap 6-inicio-final
-adb logcat -d | grep -iE "climapp|WM-|AndroidRuntime|FATAL|appwidget" | tail -300 > capturas/logcat.txt
+adb shell dumpsys appwidget > capturas/appwidget.txt
+adb logcat -d > capturas/logcat-completo.txt
+grep -iE "ClimAppWidget|climapp|AndroidRuntime|FATAL|Pin" capturas/logcat-completo.txt | tail -300 > capturas/logcat.txt
 exit 0

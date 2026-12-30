@@ -1,6 +1,7 @@
 package cl.climapp.app
 
 import android.content.Context
+import android.util.Log
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -20,18 +21,24 @@ import java.util.concurrent.TimeUnit
 class ActualizarWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val ctx = applicationContext
-        Ubicacion.posicion(ctx)?.let { Almacen.guardarPosicion(ctx, it.latitude, it.longitude) }
+        val actual = Ubicacion.posicion(ctx)
+        actual?.let { Almacen.guardarPosicion(ctx, it.latitude, it.longitude) }
         val pos = Almacen.posicion(ctx)
+        Log.i(TAG, "renovando: posición ${if (actual != null) "actual" else if (pos != null) "guardada" else "ninguna"}")
         if (pos != null) {
             try {
                 val json = Api.widget(pos.first, pos.second)
                 Api.icono(ctx, json.optString("icono"))
                 Almacen.guardarDatos(ctx, json)
+                Log.i(TAG, "ok: ${json.optString("titulo")} ${json.optString("temperatura_texto")}")
             } catch (e: ErrorApi) {
+                Log.w(TAG, "el servidor respondió: ${e.message}")
                 Almacen.guardarFalla(ctx, e.message)
             } catch (e: IOException) {
+                Log.w(TAG, "sin conexión: $e")
                 Almacen.guardarFalla(ctx, null)
             } catch (e: Exception) {
+                Log.e(TAG, "falla inesperada", e)
                 Almacen.guardarFalla(ctx, null)
             }
         }
@@ -40,6 +47,7 @@ class ActualizarWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
     }
 
     companion object {
+        const val TAG = "ClimAppWidget"
         private const val PERIODICO = "clima-cada-15-min"
         private const val INMEDIATO = "clima-ahora"
         private val conRed = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
