@@ -118,7 +118,9 @@ object Pintor {
             v.setTextViewText(R.id.temperatura, "–")
             v.setImageViewBitmap(R.id.icono, null)
             if (conDetalle) {
-                for (id in intArrayOf(R.id.detalle, R.id.maxima, R.id.minima, R.id.sensacion)) v.setTextViewText(id, "")
+                for (id in intArrayOf(R.id.detalle, R.id.sensacion)) v.setTextViewText(id, "")
+                v.setTextViewText(R.id.maxima, "–")
+                v.setTextViewText(R.id.minima, "–")
             }
             if (conHoras) v.setViewVisibility(R.id.horas, View.INVISIBLE)
             if (tamano == Tamano.GRANDE) {
