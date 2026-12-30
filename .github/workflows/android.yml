@@ -4,7 +4,7 @@ name: Android
 
 on:
   push:
-    branches: [main, ccr-4fc20060-hdky4r]
+    branches: [main]
     paths: ["ClimAppWeb/android/**", ".github/workflows/android.yml"]
   workflow_dispatch:
 
